@@ -1,0 +1,62 @@
+﻿{
+    "ch06-iterative-traversal":  {
+                                     "pptxName":  "非递归二叉树遍历算法.pptx",
+                                     "count":  9
+                                 },
+    "ch02-merge-seqlist":  {
+                               "pptxName":  "打断点原理.pptx",
+                               "count":  8
+                           },
+    "ch06-reconstruct-tree":  {
+                                  "pptxName":  "由先序中序还原二叉树PPT.pptx",
+                                  "count":  10
+                              },
+    "ch03-maze":  {
+                      "pptxName":  "栈的应用：迷宫寻路——DFS 回溯与 Q-learning 强化学习.pptx",
+                      "count":  12
+                  },
+    "ch04-kmp":  {
+                     "pptxName":  "课堂展示.pptx",
+                     "count":  65
+                 },
+    "ch06-level-order":  {
+                             "pptxName":  "二叉树层次遍历.pptx",
+                             "count":  10
+                         },
+    "ch03-hanoi":  {
+                       "pptxName":  "汉诺塔规则.pptx",
+                       "count":  8
+                   },
+    "ch02-josephus":  {
+                          "pptxName":  "约瑟夫环的设计与实现——基于循环单链表的逆序建表.pptx",
+                          "count":  11
+                      },
+    "ch02-doubly-circular-list":  {
+                                      "pptxName":  "双向循环链表的插入与删除.pptx",
+                                      "count":  11
+                                  },
+    "ch03-expression":  {
+                            "pptxName":  "表达式转换原理讲解.pptx",
+                            "count":  9
+                        },
+    "ch02-polynomial":  {
+                            "pptxName":  "多项式加减乘_讲解.pptx",
+                            "count":  8
+                        },
+    "ch03-seq-stack":  {
+                           "pptxName":  "顺序栈的插入与删除.pptx",
+                           "count":  19
+                       },
+    "ch04-string-sparse":  {
+                               "pptxName":  "字符串 - 数据结构课堂讲解_动画版.pptx",
+                               "count":  31
+                           },
+    "ch06-recursive-traversal":  {
+                                     "pptxName":  "二叉树前中后序遍历讲解.pptx",
+                                     "count":  12
+                                 },
+    "ch06-binary-trinary-link":  {
+                                     "pptxName":  "二叉树的链式存储：二叉链表与三叉链表.pptx",
+                                     "count":  12
+                                 }
+}
