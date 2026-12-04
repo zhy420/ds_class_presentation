@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>串的模式匹配 · 知识图谱</title>
+<style>
+  :root{
+    --bg:#f8fafc;
+    --card:#ffffff;
+    --text:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --bf:#ef4444;
+    --kmp:#2563eb;
+    --nv:#7c3aed;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    min-height:100vh;
+    padding-bottom:60px;
+  }
+
+  /* HERO */
+  .hero{max-width:1200px;margin:0 auto;padding:48px 24px 16px;text-align:center;}
+  .hero h1{
+    font-size:32px;font-weight:800;color:var(--text);letter-spacing:1px;
+  }
+  .hero p{margin:12px auto 0;max-width:680px;color:var(--muted);font-size:15px;line-height:1.8;}
+
+  /* 中心节点 */
+  .center-node{
+    max-width:520px;margin:32px auto 0;padding:20px 28px;text-align:center;
+    background:var(--card);border:2px solid var(--line);border-radius:14px;
+    box-shadow:0 2px 12px rgba(0,0,0,.04);
+  }
+  .center-node .tag{font-size:11px;letter-spacing:2px;color:var(--muted);font-weight:700;margin-bottom:6px;}
+  .center-node .name{font-size:22px;font-weight:800;color:var(--text);}
+  .center-node .desc{font-size:13px;color:var(--muted);margin-top:6px;}
+
+  /* 连接线 */
+  .connector{display:flex;justify-content:center;margin:16px 0;}
+  .connector .line{width:2px;height:32px;background:var(--line);}
+
+  /* 三大分支 */
+  .branches{
+    max-width:1200px;margin:0 auto;
+    display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:0 24px;
+  }
+  @media(max-width:900px){.branches{grid-template-columns:1fr;}}
+
+  .branch{
+    --c:var(--kmp);
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:22px 20px;box-shadow:0 2px 8px rgba(0,0,0,.03);
+    transition:.2s ease;
+  }
+  .branch:hover{box-shadow:0 8px 24px rgba(0,0,0,.08);transform:translateY(-2px);}
+  .branch.bf{border-top:3px solid var(--bf);}
+  .branch.kmp{border-top:3px solid var(--kmp);}
+  .branch.nv{border-top:3px solid var(--nv);}
+
+  .branch .b-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .branch .b-badge{
+    width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb,var(--c) 10%,white);color:var(--c);font-weight:800;font-size:13px;
+  }
+  .branch .b-title{font-size:17px;font-weight:700;color:var(--text);}
+  .branch .b-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+
+  .branch .b-section{margin-top:14px;}
+  .branch .b-label{font-size:11px;letter-spacing:1px;color:var(--c);font-weight:700;margin-bottom:6px;}
+  .branch .b-items{list-style:none;}
+  .branch .b-items li{
+    font-size:13px;color:#475569;line-height:1.7;padding:5px 0 5px 12px;
+    border-left:2px solid color-mix(in srgb,var(--c) 30%,var(--line));
+  }
+  .branch .b-items li b{color:var(--c);}
+
+  .branch .b-complex{
+    margin-top:14px;padding:10px 14px;border-radius:8px;
+    background:#f8fafc;border:1px solid var(--line);font-size:13px;
+  }
+  .branch .b-complex .row{display:flex;justify-content:space-between;padding:2px 0;}
+  .branch .b-complex .row span:first-child{color:var(--muted);}
+  .branch .b-complex .row span:last-child{color:var(--c);font-weight:700;font-family:Consolas,monospace;}
+
+  /* 底部对比 */
+  .compare-section{max-width:1200px;margin:40px auto 0;padding:0 24px;}
+  .compare-title{text-align:center;font-size:20px;font-weight:800;margin-bottom:18px;color:var(--text);}
+  .compare-table{
+    width:100%;border-collapse:separate;border-spacing:0;background:var(--card);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px;
+    box-shadow:0 2px 8px rgba(0,0,0,.03);
+  }
+  .compare-table th,.compare-table td{padding:11px 14px;text-align:center;border-bottom:1px solid var(--line);}
+  .compare-table th{background:#f8fafc;color:var(--text);font-weight:700;}
+  .compare-table th:nth-child(2){color:var(--bf);}
+  .compare-table th:nth-child(3){color:var(--kmp);}
+  .compare-table th:nth-child(4){color:var(--nv);}
+  .compare-table td:first-child{color:var(--muted);text-align:left;font-weight:600;}
+  .compare-table tr:last-child td{border-bottom:none;}
+  .compare-table .good{color:#16a34a;font-weight:700;}
+  .compare-table .bad{color:#dc2626;font-weight:700;}
+
+  /* 总结 */
+  .summary{
+    max-width:700px;margin:40px auto 0;padding:24px;text-align:center;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 2px 8px rgba(0,0,0,.03);
+  }
+  .summary p{font-size:15px;line-height:1.8;color:#475569;}
+  .summary p b{color:var(--kmp);}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>串的模式匹配 · 知识图谱</h1>
+  <p>从朴素的逐个对齐，到利用已知信息滑动模式串，再到跳过注定失败的比较——三种算法一脉相承，层层优化。</p>
+</div>
+
+<div class="center-node">
+  <div class="tag">ROOT</div>
+  <div class="name">串的模式匹配</div>
+  <div class="desc">在主串 S 中查找模式串 P 出现的位置 · 下标从 1 开始，next[1] = 0</div>
+</div>
+
+<div class="connector"><div class="line"></div></div>
+
+<div class="branches">
+
+  <!-- BF 朴素匹配 -->
+  <div class="branch bf">
+    <div class="b-head">
+      <div class="b-badge">BF</div>
+      <div>
+        <div class="b-title">朴素匹配算法</div>
+        <div class="b-sub">Brute Force · 暴力逐个对齐</div>
+      </div>
+    </div>
+
+    <div class="b-section">
+      <div class="b-label">算法思想</div>
+      <ul class="b-items">
+        <li>主串指针 <b>i</b> 与模式串指针 <b>j</b> 同时前进</li>
+        <li>匹配则 ++i、++j</li>
+        <li>失配则 <b>i = i − j + 2</b>，j 归 1</li>
+      </ul>
+    </div>
+
+    <div class="b-section">
+      <div class="b-label">核心问题</div>
+      <ul class="b-items">
+        <li>失配前已匹配的字符<b>全部作废</b></li>
+        <li>主串指针 i <b>回溯</b></li>
+        <li>重复字符多时每轮都要比到很后面</li>
+      </ul>
+    </div>
+
+    <div class="b-complex">
+      <div class="row"><span>时间复杂度</span><span>O(n × m)</span></div>
+      <div class="row"><span>空间复杂度</span><span>O(1)</span></div>
+      <div class="row"><span>i 是否回溯</span><span>是</span></div>
+    </div>
+  </div>
+
+  <!-- KMP next -->
+  <div class="branch kmp">
+    <div class="b-head">
+      <div class="b-badge">KMP</div>
+      <div>
+        <div class="b-title">KMP 算法（next 版）</div>
+        <div class="b-sub">利用已匹配信息，i 不回溯</div>
+      </div>
+    </div>
+
+    <div class="b-section">
+      <div class="b-label">核心不变式</div>
+      <ul class="b-items">
+        <li>P[1..j−1] == S[i−j+1..i−1]</li>
+        <li>失配时 i <b>原地不动</b>，只滑动模式串</li>
+        <li>滑动量只由<b>模式串自身</b>决定</li>
+      </ul>
+    </div>
+
+    <div class="b-section">
+      <div class="b-label">next 数组</div>
+      <ul class="b-items">
+        <li>next[j] = 最长相等前后缀长度 <b>+ 1</b></li>
+        <li>约定 next[1] = 0</li>
+        <li>失配时 j = next[j]，i 不变</li>
+        <li>求法：模式串自己匹配自己，O(m)</li>
+      </ul>
+    </div>
+
+    <div class="b-complex">
+      <div class="row"><span>时间复杂度</span><span>O(n + m)</span></div>
+      <div class="row"><span>空间复杂度</span><span>O(m)</span></div>
+      <div class="row"><span>i 是否回溯</span><span>否</span></div>
+    </div>
+  </div>
+
+  <!-- nextval -->
+  <div class="branch nv">
+    <div class="b-head">
+      <div class="b-badge">NV</div>
+      <div>
+        <div class="b-title">KMP 改进（nextval 版）</div>
+        <div class="b-sub">跳过注定失败的比较</div>
+      </div>
+    </div>
+
+    <div class="b-section">
+      <div class="b-label">改进动机</div>
+      <ul class="b-items">
+        <li>模式串有大量重复字符时</li>
+        <li>同一个 i 上连续多次失配</li>
+        <li>每次回退都是比同一个字符，<b>注定失败</b></li>
+      </ul>
+    </div>
+
+    <div class="b-section">
+      <div class="b-label">修正规则</div>
+      <ul class="b-items">
+        <li>P[j] ≠ P[k] → nextval[j] = k（保留）</li>
+        <li>P[j] == P[k] → nextval[j] = <b>nextval[k]</b>（继承）</li>
+        <li>回退时写 k = nextval[k]</li>
+        <li>恒有 nextval[j] ≤ next[j]</li>
+      </ul>
+    </div>
+
+    <div class="b-complex">
+      <div class="row"><span>时间复杂度</span><span>O(n + m)</span></div>
+      <div class="row"><span>空间复杂度</span><span>O(m)</span></div>
+      <div class="row"><span>重复字符优化</span><span>有</span></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 底部对比表 -->
+<div class="compare-section">
+  <div class="compare-title">三种算法横向对比</div>
+  <table class="compare-table">
+    <tr>
+      <th>对比维度</th>
+      <th>BF 朴素匹配</th>
+      <th>KMP (next)</th>
+      <th>KMP (nextval)</th>
+    </tr>
+    <tr>
+      <td>主串指针 i</td>
+      <td class="bad">失配回退</td>
+      <td class="good">不回溯</td>
+      <td class="good">不回溯</td>
+    </tr>
+    <tr>
+      <td>最坏时间</td>
+      <td class="bad">O(n × m)</td>
+      <td class="good">O(n + m)</td>
+      <td class="good">O(n + m)</td>
+    </tr>
+    <tr>
+      <td>本例比较次数</td>
+      <td>15 次</td>
+      <td>12 次</td>
+      <td class="good">9 次</td>
+    </tr>
+    <tr>
+      <td>重复字符场景</td>
+      <td class="bad">大量浪费</td>
+      <td class="bad">仍连续失配</td>
+      <td class="good">一次穿透</td>
+    </tr>
+    <tr>
+      <td>核心思想</td>
+      <td>从头再比</td>
+      <td>滑动模式串</td>
+      <td>跳过必败比较</td>
+    </tr>
+  </table>
+  <p style="text-align:center;margin-top:10px;font-size:12px;color:var(--muted);">案例：S = "aaabaaaab"，P = "aaaab"</p>
+</div>
+
+<!-- 总结 -->
+<div class="summary">
+  <p>
+    <b>一句话总结：</b>失配时我们已经知道 S 与 P 有一段相等，<br/>
+    BF 把这段信息丢掉从头再来，KMP 把它用到底，nextval 再把"注定失败"的那几步也省掉。
+  </p>
+</div>
+
+</body>
+</html>

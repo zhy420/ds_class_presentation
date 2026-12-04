@@ -1,0 +1,11 @@
+{
+  "slug": "ch04-kmp",
+  "demos": [
+    "1_KMP算法演示.html",
+    "KMP知识图谱.html"
+  ],
+  "pptx": "课堂展示.pptx",
+  "codes": [
+    "1_KMP2.cpp"
+  ]
+}
