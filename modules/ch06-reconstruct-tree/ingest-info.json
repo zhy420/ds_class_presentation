@@ -1,0 +1,10 @@
+{
+  "slug": "ch06-reconstruct-tree",
+  "demos": [
+    "先序中序 (2).html"
+  ],
+  "pptx": "由先序中序还原二叉树PPT.pptx",
+  "codes": [
+    "先序中序还原二叉树.cpp"
+  ]
+}

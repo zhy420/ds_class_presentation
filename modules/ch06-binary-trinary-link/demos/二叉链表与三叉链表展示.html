@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>二叉链表 &amp; 三叉链表 · 不完整树建树动画</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f1a'/%3E%3Crect x='10' y='12' width='44' height='40' rx='4' fill='none' stroke='%234f8cff' stroke-width='4'/%3E%3Ccircle cx='32' cy='24' r='6' fill='%23f5a524'/%3E%3Ccircle cx='20' cy='42' r='5' fill='%23ef4444'/%3E%3Ccircle cx='44' cy='42' r='5' fill='%237fd48a'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0b0f1a;
+    --panel:#121828;
+    --panel-2:#171f31;
+    --panel-3:#1d2740;
+    --line:#28344c;
+    --line-soft:#223047;
+    --text:#e7ecf6;
+    --dim:#93a0b8;
+    --dim-2:#67748e;
+    --accent:#f5a524;
+    --accent-soft:rgba(245,165,36,.14);
+    --blue:#4f8cff;
+    --red:#ef4444;
+    --green:#7fd48a;
+    --mono:"JetBrains Mono","Cascadia Code",Consolas,"Courier New",monospace;
+    --sans:"Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:var(--sans);font-size:14px;line-height:1.55;
+    overflow:hidden;display:flex;flex-direction:column;
+  }
+  ::selection{background:rgba(245,165,36,.3)}
+  header{
+    display:flex;align-items:center;gap:14px;
+    padding:12px 20px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,var(--panel),var(--bg));flex:none;
+  }
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand svg{flex:none}
+  .brand h1{font-size:17px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+  .brand .sub{font-size:12px;color:var(--dim);margin-top:1px;white-space:nowrap}
+  .spacer{flex:1}
+  .input-info{
+    font-family:var(--mono);font-size:12px;color:var(--dim);
+    border:1px solid var(--line);border-radius:999px;padding:5px 12px;
+    background:var(--panel-2);white-space:nowrap;
+  }
+  .input-info b{color:var(--accent)}
+  main{display:flex;gap:14px;padding:14px 20px 18px;flex:1;min-height:0}
+  .left{flex:1 1 68%;min-width:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-right:4px}
+  .left .card{flex:none}
+  .right{flex:1 1 32%;min-width:0;display:flex;flex-direction:column;min-height:0}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:var(--panel-3);border-radius:99px;border:2px solid var(--bg)}
+  ::-webkit-scrollbar-thumb:hover{background:#2d3b5c}
+  ::-webkit-scrollbar-track{background:transparent}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .card-head{
+    display:flex;align-items:center;gap:8px;
+    padding:8px 14px;border-bottom:1px solid var(--line-soft);
+    background:var(--panel-2);font-size:12px;color:var(--dim);
+  }
+  .card-head .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+  .card-head .t{font-weight:700;color:var(--text);font-size:12.5px;letter-spacing:.3px}
+  .card-head .hint{margin-left:auto;color:var(--dim-2);font-size:11.5px;white-space:nowrap}
+
+  .parser{
+    display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+    padding:10px 14px;border-bottom:1px solid var(--line-soft);
+    background:rgba(11,15,26,.55);
+  }
+  .seq{font-family:var(--mono);font-size:15px;letter-spacing:1px;white-space:nowrap;overflow-x:auto;min-width:0;max-width:100%;padding-bottom:2px}
+  .seq .ch{display:inline-block;padding:1px 3px;border-radius:4px;color:var(--text);transition:background .15s,color .15s}
+  .seq .ch.done{color:var(--dim-2)}
+  .seq .ch.cur{background:var(--accent-soft);color:var(--accent);font-weight:700;box-shadow:inset 0 0 0 1px rgba(245,165,36,.45)}
+  .seq .ch.end{color:var(--dim-2)}
+  .stack-box{display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
+  .stack-box .lbl{font-size:11.5px;color:var(--dim)}
+  .stack-view{display:flex;align-items:center;gap:4px;min-height:26px}
+  .stack-chip{
+    min-width:24px;height:24px;padding:0 6px;border-radius:5px;
+    border:1px solid rgba(79,140,255,.55);background:rgba(79,140,255,.13);
+    color:#cfe0ff;font-family:var(--mono);font-size:12px;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .stack-top{font-size:10px;color:var(--dim-2);margin-left:2px}
+  .stack-empty{font-size:12px;color:var(--dim-2);font-family:var(--mono)}
+  .flag-pill{
+    font-family:var(--mono);font-size:11px;color:var(--accent);
+    border:1px solid rgba(245,165,36,.35);border-radius:999px;
+    padding:2px 8px;background:var(--accent-soft);
+  }
+
+  #stageWrap{position:relative;background:var(--panel-2)}
+  svg#stage{display:block;width:100%;height:auto;background:var(--panel-2)}
+  .controls{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
+  .ctl-btn{
+    display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;
+    border-radius:9px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--text);
+    font-size:13px;font-weight:500;cursor:pointer;
+    transition:background .15s,border-color .15s,transform .1s;white-space:nowrap;
+  }
+  .ctl-btn:hover{background:var(--panel-3);border-color:var(--blue)}
+  .ctl-btn:active{transform:scale(.97)}
+  .ctl-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  .ctl-btn.primary{background:var(--accent-soft);border-color:rgba(245,165,36,.45);color:var(--accent)}
+  .ctl-btn.primary:hover{background:rgba(245,165,36,.22);border-color:var(--accent)}
+  .step-pos{font-family:var(--mono);font-size:13px;color:var(--dim);margin-left:2px;white-space:nowrap}
+  .step-pos b{color:var(--accent);font-size:14px}
+  .speed-ctl{display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
+  .speed-ctl .lbl{font-size:12px;color:var(--dim)}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:110px;height:4px;border-radius:99px;background:var(--panel-3);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid #0b0f1a;cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid #0b0f1a;cursor:pointer}
+
+  .console pre{
+    font-family:var(--mono);font-size:12.5px;line-height:1.75;
+    padding:10px 14px;overflow-x:auto;color:var(--green);
+    background:var(--panel-2);max-height:170px;overflow-y:auto;white-space:pre-wrap;
+  }
+  .console pre .dim-line{color:var(--dim-2)}
+  .console pre .tot{color:var(--accent);font-weight:700}
+  .console pre .ptr{color:#7fd48a}
+  .console pre .cmt{color:var(--dim-2)}
+
+  .code-frame{flex:1;display:flex;flex-direction:column;min-height:0}
+  .code-head{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line-soft);background:var(--panel-2)}
+  .code-head .fname{font-family:var(--mono);font-size:12.5px;color:var(--text);white-space:nowrap}
+  .code-head .badge{font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 7px;background:var(--panel-3);flex:none}
+  .code-head .total-note{margin-left:auto;font-size:11.5px;color:var(--dim-2);white-space:nowrap}
+  .tabs{display:flex;gap:4px;margin-left:4px;flex:none}
+  .tab{height:24px;padding:0 9px;border-radius:6px;border:1px solid var(--line);background:var(--panel-3);color:var(--dim);font-size:11.5px;cursor:pointer;font-family:var(--sans)}
+  .tab:hover{color:var(--text);border-color:var(--blue)}
+  .tab.active{background:rgba(79,140,255,.16);border-color:rgba(79,140,255,.55);color:#cfe0ff}
+  .code-body{flex:1;overflow:auto;min-height:0;background:var(--panel-2)}
+  .code-body pre{font-family:var(--mono);font-size:12px;line-height:1.7;padding:12px 0 20px;min-width:100%}
+  .ln{display:flex;padding-right:12px;transition:background .18s;border-left:3px solid transparent}
+  .ln .no{width:42px;flex:none;text-align:right;padding-right:10px;color:var(--dim-2);user-select:none;font-size:11px}
+  .ln .code{white-space:pre;padding-right:8px}
+  .ln.hl{background:var(--accent-soft);border-left-color:var(--accent)}
+  .ln.hl .no{color:var(--accent);font-weight:700}
+  .ln.hl .code{color:#fff}
+  .kw{color:#7c9dff}.fn{color:#56c8d8}.str{color:#9fce7c}
+  .num{color:#e5a06b}.pp{color:#7c9dff}
+  .c{color:#5f6d8c;font-style:italic}
+
+  .nodeRect{stroke:#cbd5e1;stroke-width:1.8;fill:#171f31}
+  .nodeText{fill:#e7ecf6;font-size:12px;text-anchor:middle;font-family:var(--mono)}
+  .nodeTextNew{fill:#f5a524;font-weight:bold;font-size:13px}
+  .linkLine{stroke:#4f8cff;stroke-width:2.4;fill:none}
+  .parentLine{stroke:#ef4444;stroke-width:2.4;stroke-dasharray:7 5;fill:none}
+  .treeCircle{stroke:#cbd5e1;stroke-width:1.8;fill:#1d2740}
+  .treeCircleNew{fill:rgba(245,165,36,.22);stroke:#f5a524;stroke-width:2.2}
+  .ghostCircle{fill:none;stroke:rgba(147,160,184,.55);stroke-width:1.8;stroke-dasharray:6 5}
+  .ghostText{fill:var(--dim-2);font-size:13px;text-anchor:middle;font-family:var(--mono)}
+  .halo{fill:rgba(245,165,36,.10);stroke:rgba(245,165,36,.45);stroke-width:1}
+  @keyframes pop{from{opacity:0}to{opacity:1}}
+  .nodeG.new{animation:pop .30s ease both}
+
+  @media (max-width:1100px){
+    body{display:block;height:auto;overflow:visible}
+    main{flex:none;flex-direction:column;height:auto;overflow:visible;padding-bottom:24px}
+    .right{min-height:420px}
+    header{flex-wrap:wrap;gap:8px}
+    .brand{flex:1 1 100%;min-width:0}
+    .brand h1{white-space:normal;font-size:16.5px;line-height:1.35}
+    .brand .sub{white-space:normal}
+    .input-info{white-space:normal}
+    .code-head{flex-wrap:wrap}
+    .code-head .total-note{margin-left:0}
+    .card-head{flex-wrap:wrap;row-gap:2px}
+    .card-head .hint{white-space:normal;margin-left:0;flex-basis:100%;line-height:1.5}
+    .parser{gap:10px}
+    .stack-box{margin-left:0;flex-wrap:wrap;white-space:normal;max-width:100%}
+    #stageWrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+    svg#stage{width:1000px;max-width:none}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="10" y="12" width="44" height="40" rx="4" fill="none" stroke="#4f8cff" stroke-width="4" />
+      <circle cx="32" cy="24" r="6" fill="#f5a524" />
+      <circle cx="20" cy="42" r="5" fill="#ef4444" />
+      <circle cx="44" cy="42" r="5" fill="#7fd48a" />
+    </svg>
+    <div>
+      <h1>二叉链表 &amp; 三叉链表 · 不完整树动画</h1>
+      <div class="sub">广义表 + 指针栈 · C(,G) 表示没有左孩子</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="input-info">广义表：<b>A(B(D,E),C(,G))#</b></div>
+</header>
+
+<main>
+  <section class="left">
+    <div class="card">
+      <div class="card-head">
+        <span class="dot"></span>
+        <span class="t">三栏视图：原始二叉树｜二叉链表｜三叉链表</span>
+        <span class="hint">黄色=新建结点｜红色虚线=parent｜虚线 ∅=C 缺失的左孩子</span>
+      </div>
+
+      <div class="parser">
+        <div class="seq" id="seqView" aria-label="广义表输入串"></div>
+        <div class="stack-box">
+          <span class="lbl">指针栈</span>
+          <div class="stack-view" id="stackView"></div>
+          <span class="flag-pill" id="flagView">flag = 0</span>
+        </div>
+      </div>
+
+      <div id="stageWrap">
+        <svg id="stage" viewBox="0 0 1040 320" preserveAspectRatio="xMidYMid meet" role="img"
+             aria-label="不完整二叉树的广义表建树动画"></svg>
+      </div>
+
+      <div class="controls">
+        <button class="ctl-btn" id="btnPrev" title="上一步（←）">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14l-11-7z" /></svg>
+          上一步
+        </button>
+        <button class="ctl-btn primary" id="btnPlay" title="播放 / 暂停（空格）">
+          <svg id="icPlay" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
+          <span id="btnPlayTxt">播放</span>
+        </button>
+        <button class="ctl-btn" id="btnNext" title="下一步（→）">
+          下一步
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
+        </button>
+        <button class="ctl-btn" id="btnReset" title="重置">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" /></svg>
+          重置
+        </button>
+        <span class="step-pos">第 <b id="curStep">0</b> / <span id="totStep">15</span> 步</span>
+        <div class="speed-ctl">
+          <span class="lbl">速度</span>
+          <input type="range" id="speed" min="0.4" max="2.4" step="0.1" value="1" aria-label="播放速度">
+        </div>
+      </div>
+    </div>
+
+    <div class="card console-card">
+      <div class="card-head">
+        <span class="dot" style="background:var(--green)"></span>
+        <span class="t">运行输出（模拟程序日志）</span>
+        <span class="hint">逐字符解析：入栈 / 出栈 / 接孩子</span>
+      </div>
+      <div class="console">
+        <pre id="consoleOut"><span class="dim-line">$ ./tree_partial
+</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="card code-frame">
+      <div class="code-head">
+        <span class="fname" id="fname">03_binary_list_gl_partial.c</span>
+        <span class="badge">C</span>
+        <div class="tabs">
+          <button class="tab active" data-tab="bi">二叉链表</button>
+          <button class="tab" data-tab="tri">三叉链表</button>
+        </div>
+        <span class="total-note" id="codeNote">广义表 + 栈</span>
+      </div>
+      <div class="code-body">
+        <pre id="codeView"></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+ *  1. 数据：不完整二叉树 A(B(D,E), C(,G))
+ *     C 没有左孩子，只有右孩子 G
+ * ========================================================== */
+const treeMeta = [
+  {id:'A', parent:null, left:'B', right:'C', x:162, y:80},
+  {id:'B', parent:'A',  left:'D', right:'E', x:86,  y:175},
+  {id:'C', parent:'A',  left:null, right:'G', x:238, y:175},
+  {id:'D', parent:'B',  left:null, right:null, x:48,  y:270},
+  {id:'E', parent:'B',  left:null, right:null, x:124, y:270},
+  {id:'G', parent:'C',  left:null, right:null, x:276, y:270}
+];
+const byId = {};
+treeMeta.forEach(n => byId[n.id] = n);
+
+const SEQ = 'A(B(D,E),C(,G))#';
+const STEPS = SEQ.length - 1;              /* '#' 只作为结束标记 */
+
+const ADDR = {};
+['A','B','D','E','C','G'].forEach((id,i)=>{ ADDR[id] = '0x' + (0x2A00 + i*0x20).toString(16).toUpperCase(); });
+
+const OFF = { tree:10, bi:350, tri:700 };
+const CELL = 18, HALF_H = 20, BI_HALF = 27, TRI_HALF = 36;
+const GHOST = { x:200, y:270 };            /* C 缺失的左孩子位置 */
+
+/* ============================================================
+ *  2. 逐字符模拟广义表建树
+ * ========================================================== */
+function buildEvents(){
+  const evs = [];
+  const stack = [];
+  let flag = 0, p = null, first = true;
+  const built = new Set();
+
+  for(let i=0;i<STEPS;i++){
+    const ch = SEQ[i];
+    const ev = {
+      i, ch, kind:'', node:null, parent:null, side:'',
+      pushed:null, popped:null,
+      stackBefore:stack.slice(), flagBefore:flag
+    };
+
+    if(ch === '('){
+      ev.kind = 'push'; ev.pushed = p; stack.push(p); flag = 1;
+    }else if(ch === ','){
+      ev.kind = 'comma'; flag = 2;
+    }else if(ch === ')'){
+      ev.kind = 'pop'; ev.popped = stack.pop();
+    }else{
+      ev.kind = 'create'; ev.node = ch; p = ch; built.add(ch);
+      if(first){
+        first = false; ev.parent = null; ev.side = 'root';
+      }else{
+        const t = stack[stack.length - 1];
+        ev.parent = t;
+        ev.side = (flag === 1) ? 'left' : 'right';
+      }
+    }
+
+    ev.stackAfter = stack.slice();
+    ev.flagAfter = flag;
+    ev.builtAfter = new Set(built);
+    evs.push(ev);
+  }
+  return evs;
+}
+const EVENTS = buildEvents();
+
+function stateAt(n){
+  if(n === 0) return { built:new Set(), stack:[], flag:0, last:null };
+  const ev = EVENTS[n-1];
+  return { built:ev.builtAfter, stack:ev.stackAfter, flag:ev.flagAfter, last:ev };
+}
+
+/* ============================================================
+ *  3. 右侧代码（广义表 + 栈，纯 C）
+ * ========================================================== */
+const BI_SRC = [
+"#include <stdio.h>",
+"#include <stdlib.h>",
+"",
+"typedef char DataType;",
+"",
+"typedef struct BiTNode {          // 二叉链表结点",
+"    DataType data;",
+"    struct BiTNode *lchild;",
+"    struct BiTNode *rchild;",
+"} BiTNode, *BiTree;",
+"",
+"#define STACK_SIZE 50",
+"",
+"// 不完整树：A(B(D,E),C(,G))#",
+"void CreateBinTree(BiTNode **BT, char G[])",
+"{",
+"    BiTNode *p, *t;",
+"    BiTNode *S[STACK_SIZE];       // 指针栈：暂存还没接完孩子的结点",
+"    int top = -1, flag = 0, k = 0;",
+"    char ch;",
+"",
+"    *BT = NULL;",
+"    ch = G[k++];",
+"    while (ch != '#') {",
+"        switch (ch) {",
+"        case '(':",
+"            S[++top] = p;         // 当前结点入栈",
+"            flag = 1;             // 下一个接左孩子",
+"            break;",
+"        case ',':",
+"            flag = 2;             // 下一个接右孩子",
+"            break;",
+"        case ')':",
+"            top--;                // 孩子接完，出栈",
+"            break;",
+"        default:",
+"            p = (BiTNode *)malloc(sizeof(BiTNode));",
+"            p->data = ch;",
+"            p->lchild = p->rchild = NULL;",
+"            if (*BT == NULL) {",
+"                *BT = p;          // 第一个结点就是根",
+"            } else {",
+"                t = S[top];       // 栈顶就是父结点",
+"                if (flag == 1) t->lchild = p;",
+"                else           t->rchild = p;",
+"            }",
+"        }",
+"        ch = G[k++];",
+"    }",
+"}"
+];
+
+const TRI_SRC = [
+"#include <stdio.h>",
+"#include <stdlib.h>",
+"",
+"typedef char DataType;",
+"",
+"typedef struct TriTNode {          // 三叉链表结点",
+"    DataType data;",
+"    struct TriTNode *lchild;",
+"    struct TriTNode *rchild;",
+"    struct TriTNode *parent;       // 多出的双亲指针",
+"} TriTNode, *TriTree;",
+"",
+"#define STACK_SIZE 50",
+"",
+"// 不完整树：A(B(D,E),C(,G))#",
+"void CreateTriTree(TriTNode **BT, char G[])",
+"{",
+"    TriTNode *p, *t;",
+"    TriTNode *S[STACK_SIZE];      // 栈里存的是结点地址",
+"    int top = -1, flag = 0, k = 0;",
+"    char ch;",
+"",
+"    *BT = NULL;",
+"    ch = G[k++];",
+"    while (ch != '#') {",
+"        switch (ch) {",
+"        case '(':",
+"            S[++top] = p;         // 当前结点入栈",
+"            flag = 1;             // 下一个接左孩子",
+"            break;",
+"        case ',':",
+"            flag = 2;             // 下一个接右孩子",
+"            break;",
+"        case ')':",
+"            top--;                // 孩子接完，出栈",
+"            break;",
+"        default:",
+"            p = (TriTNode *)malloc(sizeof(TriTNode));",
+"            p->data = ch;",
+"            p->parent = NULL;",
+"            p->lchild = p->rchild = NULL;",
+"            if (*BT == NULL) {",
+"                *BT = p;          // 根没有父亲",
+"            } else {",
+"                t = S[top];       // 栈顶就是父结点",
+"                p->parent = t;    // 多出的双亲指针",
+"                if (flag == 1) t->lchild = p;",
+"                else           t->rchild = p;",
+"            }",
+"        }",
+"        ch = G[k++];",
+"    }",
+"}"
+];
+
+const FILES = {
+  bi:  { name:'03_binary_list_gl_partial.c', note:'广义表 + 栈（不完整树）', src:BI_SRC },
+  tri: { name:'02_triple_list_gl_partial.c', note:'广义表 + 栈 + parent', src:TRI_SRC }
+};
+
+function lineOf(src, needle){
+  for(let i=0;i<src.length;i++){ if(src[i].indexOf(needle) >= 0) return i; }
+  return -1;
+}
+const LINE = {
+  bi: {
+    malloc: lineOf(BI_SRC, 'malloc(sizeof(BiTNode))'),
+    data:   lineOf(BI_SRC, 'p->data = ch;'),
+    push:   lineOf(BI_SRC, 'S[++top] = p;'),
+    flag1:  lineOf(BI_SRC, 'flag = 1;'),
+    flag2:  lineOf(BI_SRC, 'flag = 2;'),
+    pop:    lineOf(BI_SRC, 'top--;'),
+    root:   lineOf(BI_SRC, '*BT = p;'),
+    left:   lineOf(BI_SRC, 't->lchild = p;'),
+    right:  lineOf(BI_SRC, 't->rchild = p;'),
+    parentInit: -1, parent: -1
+  },
+  tri: {
+    malloc: lineOf(TRI_SRC, 'malloc(sizeof(TriTNode))'),
+    data:   lineOf(TRI_SRC, 'p->data = ch;'),
+    push:   lineOf(TRI_SRC, 'S[++top] = p;'),
+    flag1:  lineOf(TRI_SRC, 'flag = 1;'),
+    flag2:  lineOf(TRI_SRC, 'flag = 2;'),
+    pop:    lineOf(TRI_SRC, 'top--;'),
+    root:   lineOf(TRI_SRC, '*BT = p;'),
+    left:   lineOf(TRI_SRC, 't->lchild = p;'),
+    right:  lineOf(TRI_SRC, 't->rchild = p;'),
+    parentInit: lineOf(TRI_SRC, 'p->parent = NULL;'),
+    parent: lineOf(TRI_SRC, 'p->parent = t;')
+  }
+};
+
+/* ============================================================
+ *  4. 代码渲染
+ * ========================================================== */
+const $ = id => document.getElementById(id);
+const svgStage = $('stage');
+let lineEls = [];
+const S = { step:0, playing:false, speed:1, tab:'bi' };
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+const KW = /^(void|int|char|if|else|return|typedef|define|struct|const|sizeof|NULL|exit|malloc|free|while|switch|case|break|default)$/;
+function tokenize(src){
+  const re = /\/\/[^\n]*|#[^\n]*|"[^"]*"|'[^']*'|\b[A-Za-z_]\w*(?=\s*\()|\b\d+\b|\b[A-Za-z_]\w*\b/g;
+  let out = '', last = 0, m;
+  while((m = re.exec(src))){
+    if(m.index > last) out += esc(src.slice(last, m.index));
+    const t = m[0];
+    if(t.startsWith('//')) out += '<span class="c">' + esc(t) + '</span>';
+    else if(t.startsWith('#')) out += '<span class="pp">' + esc(t) + '</span>';
+    else if(t.startsWith('"') || t.startsWith("'")) out += '<span class="str">' + esc(t) + '</span>';
+    else if(/^\d+$/.test(t)) out += '<span class="num">' + t + '</span>';
+    else if(KW.test(t)) out += '<span class="kw">' + t + '</span>';
+    else if(/^[A-Za-z_]/.test(t)) out += '<span class="fn">' + t + '</span>';
+    else out += esc(t);
+    last = m.index + t.length;
+  }
+  if(last < src.length) out += esc(src.slice(last));
+  return out;
+}
+
+function renderCode(){
+  const f = FILES[S.tab];
+  $('fname').textContent = f.name;
+  $('codeNote').textContent = f.note;
+  const pre = $('codeView');
+  pre.innerHTML = f.src.map((ln,i) =>
+    '<div class="ln" data-line="' + (i+1) + '"><span class="no">' + (i+1) +
+    '</span><span class="code">' + tokenize(ln) + '</span></div>'
+  ).join('');
+  lineEls = Array.prototype.slice.call(pre.querySelectorAll('.ln'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
+  applyHighlight();
+}
+
+function linesFor(ev){
+  const map = LINE[S.tab];
+  if(!ev) return [];
+  if(ev.kind === 'push')  return [map.push, map.flag1];
+  if(ev.kind === 'comma') return [map.flag2];
+  if(ev.kind === 'pop')   return [map.pop];
+
+  const arr = [map.malloc, map.data];
+  if(ev.parent){
+    if(S.tab === 'tri' && map.parent >= 0) arr.push(map.parent);
+    arr.push(ev.side === 'left' ? map.left : map.right);
+  }else{
+    arr.push(map.root);
+    if(S.tab === 'tri' && map.parentInit >= 0) arr.push(map.parentInit);
+  }
+  return arr;
+}
+
+function applyHighlight(){
+  lineEls.forEach(el => el.classList.remove('hl'));
+  if(S.step === 0) return;
+  const ev = EVENTS[S.step-1];
+  const lines = linesFor(ev).filter(i => i >= 0);
+  lines.forEach(i => { if(lineEls[i]) lineEls[i].classList.add('hl'); });
+
+  if(lines.length){
+    const first = lineEls[Math.min.apply(null, lines)];
+    const body = document.querySelector('.code-body');
+    if(first && body){
+      const br = body.getBoundingClientRect();
+      const lr = first.getBoundingClientRect();
+      const delta = lr.top - br.top;
+      const target = body.scrollTop + delta - body.clientHeight / 2 + lr.height / 2;
+      body.scrollTo({
+        top: Math.max(0, target),
+        behavior: (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+      });
+    }
+  }
+}
+
+/* ============================================================
+ *  5. SVG 绘制
+ * ========================================================== */
+const NS = 'http://www.w3.org/2000/svg';
+function el(name, attrs, text){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs){ if(Object.prototype.hasOwnProperty.call(attrs,k)) n.setAttribute(k, attrs[k]); }
+  if(text != null) n.textContent = text;
+  return n;
+}
+function addText(x, y, s, color, size){
+  svgStage.appendChild(el('text', {x:x, y:y, fill:color||'#93a0b8', 'font-size':size||14}, s));
+}
+
+function drawScene(state){
+  svgStage.innerHTML = '';
+
+  addText(OFF.tree + 70, 24, '原始二叉树', '#4f8cff', 13);
+  addText(OFF.bi + 40, 24, '二叉链表  lchild | data | rchild', '#4f8cff', 13);
+  addText(OFF.tri + 28, 24, '三叉链表  lchild | data | parent | rchild', '#ef4444', 13);
+
+  const built = state.built;
+  const cur = state.last;
+  const newId = (cur && cur.kind === 'create') ? cur.node : null;
+  const isNew = id => id === newId;
+
+  /* 原始二叉树里，C 缺失的左孩子用虚线 ∅ 标出 */
+  if(built.has('C')){
+    svgStage.appendChild(el('circle', {cx:OFF.tree+GHOST.x, cy:GHOST.y, r:17, class:'ghostCircle'}));
+    svgStage.appendChild(el('text', {x:OFF.tree+GHOST.x, y:GHOST.y+5, class:'ghostText'}, '∅'));
+  }
+
+  /* 原始树 */
+  treeMeta.forEach(n => {
+    if(!built.has(n.id)) return;
+    const cx = OFF.tree + n.x, cy = n.y;
+    if(n.left && built.has(n.left))
+      svgStage.appendChild(el('line', {x1:cx, y1:cy+17, x2:OFF.tree+byId[n.left].x, y2:byId[n.left].y-17, class:'linkLine'}));
+    if(n.right && built.has(n.right))
+      svgStage.appendChild(el('line', {x1:cx, y1:cy+17, x2:OFF.tree+byId[n.right].x, y2:byId[n.right].y-17, class:'linkLine'}));
+  });
+  treeMeta.forEach(n => {
+    if(!built.has(n.id)) return;
+    const cx = OFF.tree + n.x, cy = n.y;
+    const g = el('g', {class:'nodeG' + (isNew(n.id) ? ' new' : '')});
+    g.appendChild(el('circle', {cx:cx, cy:cy, r:17, class: isNew(n.id) ? 'treeCircleNew' : 'treeCircle'}));
+    g.appendChild(el('text', {x:cx, y:cy+4, class: isNew(n.id) ? 'nodeTextNew' : 'nodeText'}, n.id));
+    svgStage.appendChild(g);
+  });
+
+  /* 二叉链表 */
+  treeMeta.forEach(n => {
+    if(!built.has(n.id)) return;
+    const x = OFF.bi + n.x, y = n.y;
+    if(n.left && built.has(n.left))
+      svgStage.appendChild(el('line', {x1:x-BI_HALF, y1:y, x2:OFF.bi+byId[n.left].x, y2:byId[n.left].y-20, class:'linkLine'}));
+    if(n.right && built.has(n.right))
+      svgStage.appendChild(el('line', {x1:x+BI_HALF, y1:y, x2:OFF.bi+byId[n.right].x, y2:byId[n.right].y-20, class:'linkLine'}));
+  });
+  treeMeta.forEach(n => {
+    if(!built.has(n.id)) return;
+    const x = OFF.bi + n.x, y = n.y, nw = isNew(n.id);
+    const g = el('g', {class:'nodeG' + (nw ? ' new' : '')});
+    if(nw) g.appendChild(el('rect', {x:x-BI_HALF-4, y:y-HALF_H-4, width:BI_HALF*2+8, height:HALF_H*2+8, rx:6, class:'halo'}));
+    for(let i=0;i<3;i++) g.appendChild(el('rect', {x:x-BI_HALF+i*CELL, y:y-HALF_H, width:CELL, height:HALF_H*2, class:'nodeRect'}));
+    g.appendChild(el('text', {x:x-CELL, y:y+4, class:'nodeText'}, n.left ? '' : '∅'));
+    g.appendChild(el('text', {x:x, y:y+4, class:nw ? 'nodeTextNew' : 'nodeText'}, n.id));
+    g.appendChild(el('text', {x:x+CELL, y:y+4, class:'nodeText'}, n.right ? '' : '∅'));
+    svgStage.appendChild(g);
+  });
+
+  /* 三叉链表 */
+  treeMeta.forEach(n => {
+    if(!built.has(n.id)) return;
+    const x = OFF.tri + n.x, y = n.y;
+    if(n.left && built.has(n.left))
+      svgStage.appendChild(el('line', {x1:x-TRI_HALF, y1:y, x2:OFF.tri+byId[n.left].x, y2:byId[n.left].y-20, class:'linkLine'}));
+    if(n.right && built.has(n.right))
+      svgStage.appendChild(el('line', {x1:x+TRI_HALF, y1:y, x2:OFF.tri+byId[n.right].x, y2:byId[n.right].y-20, class:'linkLine'}));
+  });
+  treeMeta.forEach(n => {
+    if(!built.has(n.id) || !n.parent || !built.has(n.parent)) return;
+    const x = OFF.tri + n.x, y = n.y, p = byId[n.parent];
+    svgStage.appendChild(el('line', {x1:x+9, y1:y-HALF_H, x2:OFF.tri+p.x, y2:p.y+HALF_H, class:'parentLine'}));
+  });
+  treeMeta.forEach(n => {
+    if(!built.has(n.id)) return;
+    const x = OFF.tri + n.x, y = n.y, nw = isNew(n.id);
+    const g = el('g', {class:'nodeG' + (nw ? ' new' : '')});
+    if(nw) g.appendChild(el('rect', {x:x-TRI_HALF-4, y:y-HALF_H-4, width:TRI_HALF*2+8, height:HALF_H*2+8, rx:6, class:'halo'}));
+    for(let i=0;i<4;i++) g.appendChild(el('rect', {x:x-TRI_HALF+i*CELL, y:y-HALF_H, width:CELL, height:HALF_H*2, class:'nodeRect'}));
+    g.appendChild(el('text', {x:x-27, y:y+4, class:'nodeText'}, n.left ? '' : '∅'));
+    g.appendChild(el('text', {x:x-9,  y:y+4, class:nw ? 'nodeTextNew' : 'nodeText'}, n.id));
+    g.appendChild(el('text', {x:x+9,  y:y+4, class:'nodeText'}, n.parent ? '' : '∅'));
+    g.appendChild(el('text', {x:x+27, y:y+4, class:'nodeText'}, n.right ? '' : '∅'));
+    svgStage.appendChild(g);
+  });
+}
+
+/* ============================================================
+ *  6. 输入串、栈、flag
+ * ========================================================== */
+function renderSeq(){
+  const box = $('seqView');
+  box.innerHTML = '';
+  SEQ.split('').forEach((ch, i) => {
+    const sp = document.createElement('span');
+    sp.className = 'ch';
+    sp.textContent = ch;
+    sp.dataset.i = i;
+    box.appendChild(sp);
+  });
+}
+
+function syncParser(){
+  const box = $('seqView');
+  Array.prototype.forEach.call(box.children, (el, i) => {
+    el.classList.remove('done', 'cur', 'end');
+    if(i >= STEPS){ el.classList.add('end'); return; }
+    if(i === S.step - 1) el.classList.add('cur');
+    else if(i < S.step - 1) el.classList.add('done');
+  });
+
+  const st = stateAt(S.step);
+  const sv = $('stackView');
+  sv.innerHTML = '';
+  if(st.stack.length === 0){
+    sv.innerHTML = '<span class="stack-empty">空</span>';
+  }else{
+    st.stack.forEach(id => {
+      const chip = document.createElement('span');
+      chip.className = 'stack-chip';
+      chip.textContent = id;
+      sv.appendChild(chip);
+    });
+    const top = document.createElement('span');
+    top.className = 'stack-top';
+    top.textContent = '↑栈顶';
+    sv.appendChild(top);
+  }
+
+  const fv = $('flagView');
+  fv.textContent = 'flag = ' + st.flag + (st.flag === 1 ? '（左）' : st.flag === 2 ? '（右）' : '');
+}
+
+/* ============================================================
+ *  7. 日志与控制
+ * ========================================================== */
+function appendLog(html){
+  const con = $('consoleOut');
+  con.innerHTML += html + '\n';
+  con.scrollTop = con.scrollHeight;
+}
+
+function logEvent(ev){
+  const n = ev.i + 1;
+  if(ev.kind === 'create'){
+    let msg = '>> 步骤' + n + ': 读到 \'' + ev.ch + '\' → malloc 创建 【' + ev.ch + '】 ' + ADDR[ev.ch];
+    if(!ev.parent){
+      msg += '\n   <span class="cmt">root = ' + ADDR[ev.ch] + '（第一个结点就是根）</span>';
+    }else{
+      const side = ev.side === 'left' ? 'lchild' : 'rchild';
+      msg += '\n   <span class="ptr">' + ev.parent + '.' + side + ' = ' + ADDR[ev.ch] + '</span>' +
+             '<span class="cmt">  （栈顶是父结点）</span>';
+    }
+    appendLog(msg);
+  }else if(ev.kind === 'push'){
+    appendLog('>> 步骤' + n + ': 读到 \'(\' → 【' + ev.pushed + '】入栈，flag=1（下一个接左孩子）');
+  }else if(ev.kind === 'comma'){
+    appendLog('>> 步骤' + n + ': 读到 \',\' → flag=2（下一个接右孩子，跳过左孩子）');
+  }else{
+    appendLog('>> 步骤' + n + ': 读到 \')\' → 弹出 【' + ev.popped + '】（它的孩子接完了）');
+  }
+}
+
+function syncUI(){
+  $('curStep').textContent = S.step;
+  $('totStep').textContent = STEPS;
+  $('btnPrev').disabled = (S.step === 0);
+  $('btnNext').disabled = (S.step >= STEPS);
+  const st = stateAt(S.step);
+  syncParser();
+  applyHighlight();
+  drawScene(st);
+}
+
+function stepForward(){
+  if(S.step >= STEPS) return;
+  const ev = EVENTS[S.step];
+  S.step++;
+  logEvent(ev);
+  if(S.step === STEPS){
+    appendLog('<span class="tot">>>>> 建树完成：6 个结点，C 的左孩子为空，栈已清空</span>');
+  }
+  syncUI();
+}
+
+function stepBack(){
+  if(S.step <= 0) return;
+  S.step--;
+  appendLog('<< 回退一步：' + (S.step === 0 ? '回到初始状态' : '当前停在第 ' + S.step + ' 步'));
+  syncUI();
+}
+
+function reset(){
+  S.playing = false;
+  updatePlayBtn();
+  S.step = 0;
+  $('consoleOut').innerHTML = '<span class="dim-line">$ ./tree_partial\n</span>';
+  syncUI();
+}
+
+function togglePlay(){
+  if(S.step >= STEPS && !S.playing) reset();
+  S.playing = !S.playing;
+  updatePlayBtn();
+}
+function updatePlayBtn(){
+  $('btnPlayTxt').textContent = S.playing ? '暂停' : '播放';
+  $('icPlay').innerHTML = S.playing
+    ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z" />'
+    : '<path d="M7 4l13 8-13 8z" />';
+}
+
+let lastTick = 0;
+const holdMs = () => 620 / S.speed;
+function loop(now){
+  requestAnimationFrame(loop);
+  if(!S.playing) return;
+  if(S.step >= STEPS){ S.playing = false; updatePlayBtn(); return; }
+  if(now - lastTick >= holdMs()){ stepForward(); lastTick = now; }
+}
+
+$('btnPrev').addEventListener('click', stepBack);
+$('btnNext').addEventListener('click', stepForward);
+$('btnPlay').addEventListener('click', togglePlay);
+$('btnReset').addEventListener('click', reset);
+$('speed').addEventListener('input', e => { S.speed = parseFloat(e.target.value); });
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => { S.tab = btn.dataset.tab; renderCode(); });
+});
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  else if(e.code === 'ArrowLeft'){ e.preventDefault(); stepBack(); }
+  else if(e.code === 'ArrowRight'){ e.preventDefault(); stepForward(); }
+});
+
+/* 启动 */
+renderSeq();
+renderCode();
+reset();
+requestAnimationFrame(t => { lastTick = t; loop(t); });
+
+})();
+</script>
+</body>
+</html>

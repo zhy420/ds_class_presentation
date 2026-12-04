@@ -1,0 +1,2383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>二叉树遍历可视化 · 欧拉巡游与栈遍历</title>
+<style>
+  :root{
+    --bg:#eef3f9;
+    --surface:#ffffff;
+    --surface-soft:#f8fbff;
+    --ink:#122033;
+    --ink-soft:#33445c;
+    --muted:#6d7f95;
+    --line:#d9e3f0;
+    --line-strong:#c7d4e5;
+    --accent:#f26a2e;
+    --accent-deep:#d9541c;
+    --blue:#2f6fed;
+    --teal:#0f9d8a;
+    --purple:#7c3aed;
+    --green:#159b6b;
+    --code-bg:#0d192a;
+    --code-panel:#111f33;
+    --code-line:#182942;
+    --code-text:#c9d7e8;
+    --shadow:0 18px 50px rgba(21,44,76,.09);
+    --shadow-soft:0 8px 26px rgba(21,44,76,.06);
+    --mono:"Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+    --sans:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    min-width:320px;
+    color:var(--ink);
+    font-family:var(--sans);
+    background:
+      radial-gradient(1100px 560px at 8% -8%, #dce9ff 0%, rgba(220,233,255,0) 58%),
+      radial-gradient(950px 520px at 94% -3%, #ffe6d7 0%, rgba(255,230,215,0) 55%),
+      linear-gradient(180deg,#f7faff 0%,#eef3f9 44%,#eaf0f7 100%);
+    min-height:100vh;
+  }
+  button,input{font:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:3px solid rgba(47,111,237,.32);outline-offset:2px}
+  [hidden]{display:none !important}
+  .app{max-width:1840px;margin:0 auto;padding-bottom:8px}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:24px;
+    padding:22px 24px 12px;
+  }
+  .brand{display:flex;align-items:center;gap:15px;min-width:0}
+  .brand-icon{
+    width:54px;height:54px;flex:0 0 auto;border-radius:17px;
+    display:grid;place-items:center;
+    background:linear-gradient(145deg,#172943,#0d192a);
+    box-shadow:0 12px 26px rgba(15,32,55,.22), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .brand-icon svg{width:34px;height:34px;display:block}
+  .kicker{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.2em;
+    color:#7f8fa5;
+    font-weight:700;
+    margin-bottom:4px;
+  }
+  h1{
+    margin:0;
+    font-size:clamp(22px,2.1vw,30px);
+    line-height:1.16;
+    letter-spacing:-.035em;
+    font-weight:800;
+    color:#101e31;
+  }
+  h1 span{
+    background:linear-gradient(90deg,var(--accent) 0%,#ef9447 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    margin-left:5px;
+  }
+  .header-meta{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:flex-end}
+  .dataset{
+    display:flex;flex-direction:column;gap:4px;
+    padding:8px 12px;border:1px solid rgba(204,218,234,.8);
+    background:rgba(255,255,255,.55);border-radius:12px;
+  }
+  .dataset span{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.08em}
+  .dataset code{font-family:var(--mono);font-size:11px;color:#455970;white-space:nowrap}
+  .step-meter{width:255px;min-width:210px}
+  .step-meter-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+  .step-meter-top span{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.12em;font-weight:700}
+  .step-meter-top strong{font-family:var(--mono);font-size:13px;color:#233955;font-weight:700}
+  .progress-track{height:7px;border-radius:99px;background:#dce6f2;overflow:hidden;box-shadow:inset 0 1px 2px rgba(19,43,73,.08)}
+  .progress-fill{
+    height:100%;width:0%;
+    border-radius:inherit;
+    background:linear-gradient(90deg,#f26a2e,#f6a74c 55%,#ffc56a);
+    box-shadow:0 0 12px rgba(242,106,46,.4);
+    transition:width .3s ease;
+  }
+
+  /* ---------- Control bar ---------- */
+  .controlbar{
+    margin:0 20px 16px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+    padding:10px;
+    background:rgba(255,255,255,.78);
+    border:1px solid rgba(214,225,239,.95);
+    border-radius:18px;
+    box-shadow:var(--shadow-soft);
+    backdrop-filter:blur(14px);
+  }
+  .mode-switch{display:flex;align-items:center;gap:5px;flex:1 1 auto;min-width:440px}
+  .mode-btn{
+    appearance:none;border:1px solid transparent;background:transparent;color:#52647a;
+    border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px;
+    transition:background .2s,color .2s,box-shadow .2s,transform .2s;
+    font-size:12.5px;font-weight:700;white-space:nowrap;
+  }
+  .mode-btn:hover{background:#f0f5fc;color:#22354e;transform:translateY(-1px)}
+  .mode-btn .dot{width:7px;height:7px;border-radius:50%;background:var(--dot,#f26a2e);box-shadow:0 0 0 3px color-mix(in srgb,var(--dot,#f26a2e) 14%,transparent)}
+  .mode-btn small{display:block;font-size:9px;font-weight:600;color:#93a2b5;letter-spacing:.02em;margin-top:1px}
+  .mode-btn b{display:block;line-height:1.2}
+  .mode-btn.active{
+    color:#fff;background:linear-gradient(145deg,#1a2d48,#101d30);
+    box-shadow:0 9px 20px rgba(17,35,58,.22);
+  }
+  .mode-btn.active small{color:#a9bbd0}
+  .mode-btn.active .dot{box-shadow:0 0 0 4px rgba(255,255,255,.11)}
+  .actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .btn{
+    appearance:none;border:1px solid #d8e2ef;background:#fff;color:#30445e;
+    border-radius:11px;padding:8px 11px;font-size:12px;font-weight:700;
+    display:inline-flex;align-items:center;gap:6px;
+    transition:background .18s,border-color .18s,color .18s,transform .18s,box-shadow .18s;
+    box-shadow:0 2px 5px rgba(21,44,76,.04);
+  }
+  .btn svg{width:14px;height:14px;flex:0 0 auto}
+  .btn:hover:not(:disabled){background:#f5f9ff;border-color:#b9cae0;transform:translateY(-1px)}
+  .btn:active:not(:disabled){transform:translateY(0)}
+  .btn:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
+  .btn-primary{
+    color:#fff;border-color:transparent;
+    background:linear-gradient(135deg,#f26a2e,#e65a20);
+    box-shadow:0 8px 18px rgba(226,87,31,.26);
+  }
+  .btn-primary:hover:not(:disabled){background:linear-gradient(135deg,#ff7b3d,#eb6124);border-color:transparent}
+  .btn-dark{background:#16283f;border-color:#16283f;color:#fff}
+  .btn-dark:hover:not(:disabled){background:#1e3552;border-color:#1e3552}
+  .speed-control{
+    display:flex;align-items:center;gap:10px;margin-left:auto;padding:4px 6px 4px 11px;
+    border-left:1px solid #e0e8f2;min-width:218px;
+  }
+  .speed-control label{font-size:10.5px;color:var(--muted);font-weight:700;white-space:nowrap;line-height:1.35}
+  .speed-control output{display:block;font-family:var(--mono);font-size:11px;color:#1e3a5f;margin-top:1px}
+  .speed-control input[type=range]{
+    width:110px;height:4px;appearance:none;border-radius:99px;
+    background:linear-gradient(90deg,#f26a2e var(--fill,33%),#dce5f1 var(--fill,33%));
+    outline:none;
+  }
+  .speed-control input[type=range]::-webkit-slider-thumb{
+    appearance:none;width:15px;height:15px;border-radius:50%;
+    background:#fff;border:3px solid var(--accent);box-shadow:0 3px 8px rgba(217,84,28,.28);
+    cursor:pointer;
+  }
+  .speed-control input[type=range]::-moz-range-thumb{
+    width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);
+    box-shadow:0 3px 8px rgba(217,84,28,.28);cursor:pointer;
+  }
+
+  /* ---------- Dashboard layout ---------- */
+  .dashboard{
+    display:grid;
+    grid-template-columns:minmax(330px,370px) minmax(450px,1fr) minmax(340px,378px);
+    gap:16px;
+    align-items:stretch;
+    padding:0 20px 20px;
+  }
+  .center-column{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .side-column{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+  .panel{
+    background:var(--surface);
+    border:1px solid rgba(211,223,238,.95);
+    border-radius:20px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+  .panel-head{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+    padding:15px 17px 12px;
+  }
+  .panel-title{display:flex;align-items:center;gap:11px;min-width:0}
+  .panel-index{
+    width:28px;height:28px;flex:0 0 auto;border-radius:9px;
+    display:grid;place-items:center;
+    background:#eef4fc;border:1px solid #dce7f5;
+    font-family:var(--mono);font-size:10px;font-weight:800;color:#4d6a8f;
+  }
+  .panel-title h2{margin:0;font-size:14px;letter-spacing:-.01em;font-weight:800;color:#1c2d43;line-height:1.3}
+  .panel-title p{margin:2px 0 0;font-size:10.5px;color:#8a9aad;line-height:1.3}
+  .head-note{
+    font-size:10px;color:#8898aa;background:#f6f9fd;border:1px solid #e3ebf5;
+    border-radius:99px;padding:5px 9px;white-space:nowrap;font-weight:700;
+  }
+
+  /* ---------- Code panel ---------- */
+  .code-panel{
+    background:var(--code-panel);
+    border-color:#20334d;
+    box-shadow:0 24px 55px rgba(10,25,45,.22);
+    height:calc(100vh - 218px);
+    min-height:560px;
+    max-height:1020px;
+    position:sticky;
+    top:16px;
+    display:flex;
+    flex-direction:column;
+  }
+  .code-panel .panel-head{padding-bottom:12px;border-bottom:1px solid rgba(132,162,197,.13)}
+  .code-panel .panel-index{background:#1b2e49;border-color:#28415f;color:#a8c5e4}
+  .code-panel .panel-title h2{color:#ecf4ff}
+  .code-panel .panel-title p{color:#6f89a7}
+  .file-pill{
+    display:flex;align-items:center;gap:6px;
+    font-family:var(--mono);font-size:10.5px;color:#a8bfd9;
+    background:#182a43;border:1px solid #28405e;border-radius:9px;padding:6px 9px;
+    white-space:nowrap;
+  }
+  .file-pill i{width:6px;height:6px;border-radius:50%;background:#41d19a;box-shadow:0 0 8px rgba(65,209,154,.7)}
+  .exec-strip{
+    display:flex;align-items:center;gap:8px;
+    padding:8px 15px;
+    background:#122137;
+    border-top:1px solid rgba(132,162,197,.08);
+    border-bottom:1px solid rgba(132,162,197,.15);
+    font-size:10.5px;color:#758daa;white-space:nowrap;overflow:hidden;
+  }
+  .exec-strip b{
+    color:#ffb27b;font-family:var(--mono);font-size:11px;font-weight:800;
+    background:rgba(242,106,46,.13);border:1px solid rgba(242,106,46,.25);
+    border-radius:6px;padding:2px 6px;flex:0 0 auto;
+  }
+  .exec-dot{width:6px;height:6px;border-radius:50%;background:#f26a2e;box-shadow:0 0 8px rgba(242,106,46,.8);flex:0 0 auto}
+  .exec-snippet{color:#8fa5bf;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);font-size:10.5px}
+  .code-scroll{
+    flex:1;min-height:0;overflow:auto;padding:8px 0 22px;
+    scrollbar-width:thin;scrollbar-color:#385272 #111f33;
+  }
+  .code-scroll::-webkit-scrollbar{width:11px;height:11px}
+  .code-scroll::-webkit-scrollbar-track{background:#0f1c2e}
+  .code-scroll::-webkit-scrollbar-thumb{background:#2b4564;border-radius:99px;border:3px solid #0f1c2e}
+  .code-line{
+    display:grid;grid-template-columns:45px minmax(0,1fr);
+    min-height:21px;
+    padding:0 12px 0 0;
+    border-left:3px solid transparent;
+    font-family:var(--mono);
+    font-size:12.5px;
+    line-height:1.66;
+    color:var(--code-text);
+    transition:background .18s,border-color .18s;
+  }
+  .code-line .ln{
+    text-align:right;padding-right:11px;
+    color:#4e6683;user-select:none;font-size:11px;
+  }
+  .code-line .code-text{white-space:pre;padding-left:11px;tab-size:4;overflow-wrap:normal}
+  .code-line.active{
+    background:linear-gradient(90deg,rgba(242,106,46,.22),rgba(242,106,46,.045) 72%,transparent);
+    border-left-color:#ff7a36;
+    box-shadow:inset 3px 0 0 #ff7a36, inset 0 0 28px rgba(242,106,46,.06);
+  }
+  .code-line.active .ln{color:#ffb078;font-weight:800}
+  .code-line.related{
+    background:rgba(47,111,237,.11);
+    border-left-color:rgba(101,150,255,.7);
+  }
+  .code-line.related .ln{color:#82aaff}
+  .tok-comment{color:#5e7b9c;font-style:italic}
+  .tok-string{color:#9bdba0}
+  .tok-num{color:#f2cb7c}
+  .tok-key{color:#89b4fa}
+  .tok-fn{color:#f6b26b}
+  .tok-type{color:#cba6f7}
+  .tok-pre{color:#f29ac0}
+  .tok-id{color:#c9d7e8}
+
+  /* ---------- Tree panel ---------- */
+  .tree-panel{display:flex;flex-direction:column;min-height:0}
+  .tree-panel .panel-head{padding-bottom:8px}
+  .current-pill{
+    display:flex;align-items:center;gap:7px;
+    padding:6px 10px;border-radius:10px;white-space:nowrap;
+    background:#fff4e9;border:1px solid #ffdfc5;
+    font-size:10px;color:#9a6440;font-weight:700;
+  }
+  .current-pill b{font-family:var(--mono);color:#c44d15;font-size:12px}
+  .tree-area{
+    height:clamp(340px,43vh,520px);
+    min-height:340px;
+    padding:0 8px;
+    background:
+      radial-gradient(620px 290px at 50% 42%,rgba(225,238,252,.68),transparent 72%),
+      linear-gradient(180deg,#fbfdff 0%,#f7fbff 100%);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .tree-svg{width:100%;height:100%;display:block;overflow:visible}
+  .tree-edge{
+    stroke:#c6d4e5;stroke-width:2;stroke-linecap:round;
+    transition:stroke .25s,stroke-width .25s,opacity .25s;
+  }
+  .tree-edge.active{stroke:#f59e0b;stroke-width:3.4;filter:url(#edgeGlow)}
+  .tnode{cursor:default}
+  .tnode .halo{
+    fill:none;stroke:#f97316;stroke-width:2.4;opacity:0;
+    transform-box:fill-box;transform-origin:center;
+  }
+  .tnode.current .halo{opacity:.66;animation:ringPulse 1.7s ease-in-out infinite}
+  @keyframes ringPulse{
+    0%,100%{opacity:.35;transform:scale(.96)}
+    50%{opacity:.8;transform:scale(1.08)}
+  }
+  .tnode .disc{
+    fill:#ffffff;stroke:#b8c8dc;stroke-width:2.2;
+    filter:url(#nodeShadow);
+    transition:fill .22s,stroke .22s,stroke-width .22s;
+  }
+  .tnode.visited .disc{fill:#e9f9f1;stroke:#28a475;stroke-width:2.4}
+  .tnode.in-stack .disc{fill:#edf5ff;stroke:#3f7be8;stroke-width:2.4;stroke-dasharray:6 3.5}
+  .tnode.popped .disc{fill:#f5edff;stroke:#8b5cf6;stroke-width:2.8}
+  .tnode.pushed .disc{animation:nodePop .5s ease}
+  @keyframes nodePop{0%{transform:scale(1)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
+  .tnode.current .disc{
+    fill:#fff0df;stroke:#f26a2e;stroke-width:3.4;stroke-dasharray:none;
+    filter:url(#currentGlow);
+  }
+  .tnode .val{
+    font-family:var(--mono);font-size:19px;font-weight:800;
+    fill:#2b3e56;text-anchor:middle;dominant-baseline:middle;
+    pointer-events:none;transition:fill .2s;
+  }
+  .tnode.visited .val{fill:#146b50}
+  .tnode.in-stack .val{fill:#1f4fa8}
+  .tnode.current .val{fill:#a93f0c}
+  .tnode .badge{transition:opacity .2s}
+  .tnode .badge rect{fill:#20344f;stroke:#0e1929;stroke-width:1}
+  .tnode .badge text{
+    fill:#ffffff;font-family:var(--mono);font-size:9.5px;font-weight:800;
+    text-anchor:middle;dominant-baseline:middle;letter-spacing:.02em;
+  }
+  .tnode.badge-complete .badge rect{fill:#137a55}
+  .tnode.in-stack .badge rect{fill:#2f6fed}
+  .tnode.current .badge rect{fill:#d9541c}
+  .tnode.popped .badge rect{fill:#7c3aed}
+  .tnode.popped .halo{stroke:#8b5cf6;stroke-width:3;opacity:.72;animation:none}
+  .ptr-tag rect{fill:#d9541c;stroke:#fff;stroke-width:1.5;filter:url(#tagShadow)}
+  .ptr-tag text{fill:#fff;font-family:var(--mono);font-size:11px;font-weight:800;text-anchor:middle;dominant-baseline:middle}
+  .ptr-tag path{stroke:#d9541c;stroke-width:2;stroke-linecap:round}
+  .ptr-tag circle{fill:#d9541c}
+  .lv-tag rect{fill:#6d35d8;stroke:#fff;stroke-width:1.5;filter:url(#tagShadow)}
+  .lv-tag text{fill:#fff;font-family:var(--mono);font-size:10px;font-weight:800;text-anchor:middle;dominant-baseline:middle;letter-spacing:.04em}
+  .legend{
+    display:flex;flex-wrap:wrap;gap:9px 15px;align-items:center;
+    padding:11px 17px 14px;border-top:1px solid #edf2f8;background:#fbfdff;
+  }
+  .legend-item{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#718298;font-weight:600;white-space:nowrap}
+  .legend-swatch{width:14px;height:14px;border-radius:50%;border:2px solid #b8c8dc;background:#fff}
+  .legend-swatch.current{background:#fff0df;border-color:#f26a2e;box-shadow:0 0 0 3px rgba(242,106,46,.13)}
+  .legend-swatch.visited{background:#e9f9f1;border-color:#28a475}
+  .legend-swatch.stack{background:#edf5ff;border-color:#3f7be8;border-style:dashed}
+  .legend-swatch.popped{background:#f5edff;border-color:#8b5cf6}
+  .legend-badge{
+    min-width:25px;height:15px;padding:0 4px;border-radius:5px;background:#20344f;color:#fff;
+    display:inline-grid;place-items:center;font-family:var(--mono);font-size:8.5px;font-weight:800;
+  }
+
+  /* ---------- Narration ---------- */
+  .narration-panel{
+    position:relative;
+    padding:14px 18px 16px;
+    background:linear-gradient(135deg,#ffffff 0%,#fffaf5 100%);
+    border-color:#f0dfd0;
+    min-height:130px;
+    overflow:hidden;
+  }
+  .narration-panel::after{
+    content:"";position:absolute;right:-55px;top:-70px;width:190px;height:190px;border-radius:50%;
+    background:radial-gradient(circle,rgba(242,106,46,.12),transparent 68%);pointer-events:none;
+  }
+  .narration-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;position:relative;z-index:1}
+  .step-pill{
+    font-family:var(--mono);font-size:9.5px;font-weight:800;letter-spacing:.08em;
+    color:#6e8096;background:#f1f5fb;border:1px solid #e1e9f4;border-radius:99px;padding:4px 8px;
+  }
+  .line-chip{
+    font-family:var(--mono);font-size:9.5px;font-weight:800;color:#547298;
+    background:#eef5ff;border:1px solid #dbe8fa;border-radius:99px;padding:4px 8px;
+  }
+  .action-chip{
+    font-size:9.5px;font-weight:800;border-radius:99px;padding:4px 9px;
+    color:#586b82;background:#f2f6fb;border:1px solid #e1e9f3;
+  }
+  .action-chip.visit{color:#b64312;background:#fff0e5;border-color:#ffd8bc}
+  .action-chip.push{color:#1f4fae;background:#edf4ff;border-color:#cee0ff}
+  .action-chip.pop{color:#6631c7;background:#f4edff;border-color:#e5d7ff}
+  .action-chip.peek{color:#0f7c6d;background:#eafaf6;border-color:#c8f0e6}
+  .action-chip.check{color:#53677f;background:#f1f5fa;border-color:#e1e9f3}
+  .action-chip.descend,.action-chip.call{color:#1e5aa8;background:#eef5ff;border-color:#d3e3fc}
+  .action-chip.return{color:#8a5b18;background:#fff7e8;border-color:#f4e1b7}
+  .action-chip.lv{color:#6631c7;background:#f4edff;border-color:#e5d7ff}
+  .action-chip.final{color:#0d6f50;background:#e9fbf3;border-color:#c7f1df}
+  .action-chip.init{color:#8a5b18;background:#fff7e8;border-color:#f4e1b7}
+  .action-chip.loop{color:#435a74;background:#f2f6fb;border-color:#e1e9f3}
+  .narration-title{
+    position:relative;z-index:1;
+    margin:9px 0 4px;font-size:17px;line-height:1.35;letter-spacing:-.02em;color:#1b2c42;font-weight:800;
+  }
+  .narration-text{
+    position:relative;z-index:1;
+    margin:0;font-size:12.5px;line-height:1.72;color:#617287;max-width:72ch;
+  }
+
+  /* ---------- Right panels ---------- */
+  .side-panel-head{padding:13px 16px 10px}
+  .side-panel-head .panel-index{width:25px;height:25px;border-radius:8px;font-size:9px}
+  .side-panel-head .panel-title h2{font-size:13px}
+  .side-panel-head .panel-title p{font-size:10px}
+
+  /* Variables */
+  .vars-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .vars-table th{
+    text-align:left;padding:7px 16px;background:#f7faff;
+    border-top:1px solid #edf2f8;border-bottom:1px solid #e8eff7;
+    font-size:9.5px;letter-spacing:.08em;color:#8a9aad;font-weight:800;text-transform:uppercase;
+  }
+  .vars-table td{padding:7px 16px;border-bottom:1px solid #f0f4f9;vertical-align:middle}
+  .vars-table tr:last-child td{border-bottom:0}
+  .var-name{font-family:var(--mono);font-size:11px;color:#28528a;font-weight:800;white-space:nowrap}
+  .var-value{white-space:nowrap}
+  .var-value code{
+    display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;
+    font-family:var(--mono);font-size:11px;font-weight:700;color:#263b56;
+    background:#f4f8fd;border:1px solid #e1eaf5;border-radius:6px;padding:2px 6px;
+  }
+  .var-note{font-size:10px;color:#8b9bad;line-height:1.35}
+  .vars-table tr.changed .var-value code{
+    color:#b84610;background:#fff3e9;border-color:#ffd5b9;
+    animation:valueFlash .7s ease;
+  }
+  @keyframes valueFlash{0%{box-shadow:0 0 0 0 rgba(242,106,46,.32)}100%{box-shadow:0 0 0 8px rgba(242,106,46,0)}}
+
+  /* Stack */
+  .stack-topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:0 16px 9px;
+  }
+  .top-badge{
+    font-family:var(--mono);font-size:10px;font-weight:800;color:#fff;
+    background:#172b45;border-radius:7px;padding:4px 7px;white-space:nowrap;
+  }
+  .stack-event{font-size:10px;font-weight:700;color:#8b9bad;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .stack-event.push{color:#2f6fed}
+  .stack-event.pop{color:#7c3aed}
+  .stack-event.peek{color:#0f9d8a}
+  .stack-view{padding:0 16px 14px;min-height:104px}
+  .stack-empty{
+    min-height:92px;border:1.5px dashed #d7e3f2;border-radius:12px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    background:#fbfdff;color:#9bacbf;
+  }
+  .stack-empty .empty-icon{font-family:var(--mono);font-size:20px;font-weight:700;line-height:1;color:#bdcad9}
+  .stack-empty strong{font-size:11px;font-weight:800;color:#899bad}
+  .stack-empty small{font-family:var(--mono);font-size:9.5px;color:#a9b7c7}
+  .stack-direction{
+    display:flex;align-items:center;gap:6px;margin:0 2px 5px;
+    font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;color:#9aabbf;font-weight:800;
+  }
+  .stack-direction::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#e4edf7,transparent)}
+  .stack-cell{
+    display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:9px;
+    background:#f8fbff;border:1px solid #dfe9f5;border-radius:10px;
+    padding:7px 9px;margin-bottom:5px;
+    transition:background .2s,border-color .2s,transform .2s,box-shadow .2s;
+  }
+  .stack-cell.is-top{
+    background:#fff8ef;border-color:#f7b57e;
+    box-shadow:0 4px 12px rgba(240,120,43,.10),inset 3px 0 0 #f26a2e;
+  }
+  .stack-cell.just-pushed{animation:stackPush .48s ease}
+  .stack-cell.just-peeked{box-shadow:0 0 0 3px rgba(15,157,138,.13),inset 3px 0 0 #0f9d8a}
+  @keyframes stackPush{0%{transform:translateY(-7px);opacity:.3}100%{transform:translateY(0);opacity:1}}
+  .stack-pos{font-family:var(--mono);font-size:9.5px;color:#8194aa;font-weight:700;white-space:nowrap}
+  .stack-val{
+    min-width:0;font-family:var(--mono);font-size:12.5px;font-weight:800;color:#28405d;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .stack-cell.is-top .stack-val{color:#a53f0d}
+  .stack-top-mark{
+    font-family:var(--mono);font-size:8px;letter-spacing:.08em;font-weight:800;
+    color:#d95a20;background:#ffecdc;border:1px solid #ffd2b5;border-radius:5px;padding:2px 4px;
+  }
+  .stack-base{
+    padding:2px 2px 0;text-align:center;font-family:var(--mono);
+    font-size:8.5px;letter-spacing:.12em;color:#a7b6c8;font-weight:800;
+  }
+
+  /* Output */
+  .output-head{display:flex;align-items:center;justify-content:space-between;padding:0 16px 9px}
+  .output-count{
+    font-family:var(--mono);font-size:9.5px;font-weight:800;color:#627a96;
+    background:#f1f6fc;border:1px solid #e0eaf5;border-radius:99px;padding:3px 7px;
+  }
+  .output-sequence{
+    display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;
+    padding:0 16px 14px;min-height:42px;
+  }
+  .out-token{
+    min-width:29px;height:29px;padding:0 5px;border-radius:9px;
+    display:inline-grid;place-items:center;
+    font-family:var(--mono);font-size:12px;font-weight:800;
+    color:#2453a4;background:#eef5ff;border:1px solid #d9e8ff;
+    animation:tagIn .28s ease;
+  }
+  .out-token.latest{
+    color:#fff;background:linear-gradient(145deg,#f67838,#e75b1f);border-color:#e75b1f;
+    box-shadow:0 5px 13px rgba(226,87,31,.25);
+  }
+  @keyframes tagIn{from{transform:translateY(4px) scale(.92);opacity:.4}to{transform:none;opacity:1}}
+  .out-empty{font-size:11px;color:#a1afbf;padding:5px 0}
+  .euler-stats{border-top:1px solid #edf2f8;padding:11px 16px 15px;background:#fcfdff}
+  .euler-stats-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .euler-stats-head strong{font-size:10.5px;color:#526a86;font-weight:800;letter-spacing:.03em}
+  .euler-stats-head span{font-size:9.5px;color:#9aabbf}
+  .count-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .count-card{background:#fff;border:1px solid #e4ecf6;border-radius:9px;padding:7px 8px}
+  .count-card-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
+  .count-node{
+    width:19px;height:19px;border-radius:6px;display:inline-grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;font-weight:800;color:#435d7c;background:#eef4fb;
+  }
+  .count-card b{font-family:var(--mono);font-size:9.5px;color:#607792;font-weight:800}
+  .count-bar{height:4px;background:#edf3fa;border-radius:99px;overflow:hidden}
+  .count-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#21a87a,#67d6ad);transition:width .3s ease}
+  .count-card.done{border-color:#c9eedf;background:#f4fdf9}
+  .count-card.done b{color:#0d7c5c}
+  .count-card.done .count-node{background:#dcf8ed;color:#0e6a50}
+
+  /* Footer */
+  .footer{
+    display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;
+    padding:1px 24px 18px;color:#8b9bad;font-size:10.5px;
+  }
+  .shortcuts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .shortcuts kbd{
+    font-family:var(--mono);font-size:9px;font-weight:800;color:#60758e;
+    background:#fff;border:1px solid #dce6f2;border-bottom-width:2px;border-radius:5px;padding:2px 5px;
+  }
+  .footer .credit{font-family:var(--mono);letter-spacing:.03em}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:1460px){
+    .dashboard{grid-template-columns:minmax(310px,340px) minmax(420px,1fr) minmax(320px,350px)}
+    .mode-switch{min-width:390px}
+    .mode-btn{padding:8px 10px}
+    .speed-control{min-width:198px}
+  }
+  @media (max-width:1220px){
+    .dashboard{grid-template-columns:minmax(320px,355px) minmax(0,1fr)}
+    .code-panel{position:static;height:660px;min-height:520px}
+    .side-column{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+    .side-column .output-panel{grid-column:1/-1}
+    .side-column .panel{height:auto}
+    .tree-area{height:clamp(360px,44vh,520px)}
+    .mode-switch{min-width:330px}
+    .speed-control{margin-left:0;border-left:0;padding-left:0;min-width:190px}
+  }
+  @media (max-width:900px){
+    .topbar{align-items:flex-start;flex-direction:column;gap:14px;padding:18px 18px 10px}
+    .header-meta{width:100%;justify-content:space-between}
+    .step-meter{flex:1;max-width:300px}
+    .controlbar{margin:0 14px 14px}
+    .mode-switch{min-width:100%;flex-wrap:wrap}
+    .mode-btn{flex:1 1 42%}
+    .actions{flex:1 1 100%}
+    .speed-control{flex:1 1 100%;padding-top:7px;border-top:1px solid #edf2f8}
+    .dashboard{grid-template-columns:1fr;padding:0 14px 16px}
+    .code-panel{height:500px;min-height:420px;order:2}
+    .center-column{order:1}
+    .side-column{grid-column:auto;display:flex;order:3}
+    .side-column .output-panel{grid-column:auto}
+    .tree-area{height:clamp(330px,52vw,510px);min-height:330px}
+    .narration-panel{min-height:0}
+    .footer{padding:0 18px 18px}
+  }
+  @media (max-width:600px){
+    .brand-icon{width:46px;height:46px;border-radius:14px}
+    h1{font-size:21px}
+    .dataset{display:none}
+    .header-meta{justify-content:flex-start}
+    .step-meter{max-width:none;width:100%}
+    .mode-btn small{display:none}
+    .mode-btn{font-size:11.5px;justify-content:center;flex:1 1 45%}
+    .actions{gap:5px}
+    .btn{padding:8px 9px;font-size:11px}
+    .btn .btn-text{display:none}
+    .speed-control{min-width:100%}
+    .speed-control input[type=range]{flex:1;width:auto}
+    .tree-area{padding:0 2px}
+    .legend{gap:7px 11px;padding:10px 12px 12px}
+    .legend-item{font-size:9.5px}
+    .count-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .shortcuts{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none">
+          <path d="M20 9.5V18M20 18L11 28M20 18L29 28" stroke="#f7a66f" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="20" cy="8" r="4" fill="#fff" stroke="#f26a2e" stroke-width="2"/>
+          <circle cx="10" cy="29" r="3.5" fill="#102033" stroke="#62d7b1" stroke-width="2"/>
+          <circle cx="30" cy="29" r="3.5" fill="#102033" stroke="#7bb0ff" stroke-width="2"/>
+          <circle cx="20" cy="20" r="2.2" fill="#f7a66f"/>
+        </svg>
+      </div>
+      <div>
+        <div class="kicker">C · BINARY TREE VISUALIZER</div>
+        <h1>二叉树遍历 <span>逐行可视化</span></h1>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div class="dataset">
+        <span>TEST DATA</span>
+        <code>1 2 4 -1 -1 5 -1 -1 3 -1 6 -1 -1</code>
+      </div>
+      <div class="step-meter" aria-label="播放进度">
+        <div class="step-meter-top">
+          <span>EXECUTION STEP</span>
+          <strong id="stepCounter">1 / 1</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="controlbar" aria-label="演示控制">
+    <div class="mode-switch" role="tablist" aria-label="遍历模式">
+      <button class="mode-btn active" type="button" data-mode="euler" role="tab" aria-selected="true" style="--dot:#f26a2e">
+        <span class="dot"></span><span><b>欧拉巡游</b><small>每节点访问 3 次</small></span>
+      </button>
+      <button class="mode-btn" type="button" data-mode="pre" role="tab" aria-selected="false" style="--dot:#2f6fed">
+        <span class="dot"></span><span><b>前序遍历</b><small>栈实现 · 根左右</small></span>
+      </button>
+      <button class="mode-btn" type="button" data-mode="in" role="tab" aria-selected="false" style="--dot:#0f9d8a">
+        <span class="dot"></span><span><b>中序遍历</b><small>栈实现 · 左根右</small></span>
+      </button>
+      <button class="mode-btn" type="button" data-mode="post" role="tab" aria-selected="false" style="--dot:#7c3aed">
+        <span class="dot"></span><span><b>后序遍历</b><small>栈实现 · 左右根</small></span>
+      </button>
+    </div>
+
+    <div class="actions">
+      <button class="btn" type="button" id="prevBtn" title="上一步（←）">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="btn-text">上一步</span>
+      </button>
+      <button class="btn" type="button" id="nextBtn" title="下一步（→）">
+        <span class="btn-text">下一步</span>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="btn btn-primary" type="button" id="playBtn" title="播放（空格）">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.2 5.5c0-.8.9-1.3 1.6-.9l9 6.5c.6.4.6 1.3 0 1.7l-9 6.5c-.7.5-1.6 0-1.6-.9V5.5z"/></svg>
+        <span class="btn-text">播放</span>
+      </button>
+      <button class="btn" type="button" id="pauseBtn" title="暂停（空格）" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
+        <span class="btn-text">暂停</span>
+      </button>
+      <button class="btn" type="button" id="resetBtn" title="重置到第 0 步">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.8 9.2A8 8 0 1 1 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M4.8 5.3v4h4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="btn-text">重置</span>
+      </button>
+    </div>
+
+    <div class="speed-control">
+      <label for="speedRange">播放速度 <output id="speedLabel">1×</output></label>
+      <input type="range" id="speedRange" min="0.5" max="3" step="0.25" value="1" aria-label="播放速度">
+    </div>
+  </section>
+
+  <main class="dashboard">
+    <!-- Source code -->
+    <section class="panel code-panel" aria-label="C 源码">
+      <div class="panel-head">
+        <div class="panel-title">
+          <span class="panel-index">01</span>
+          <div><h2>C 源码</h2><p>原始文件 · 160 行 · 行号严格对应</p></div>
+        </div>
+        <div class="file-pill"><i></i>作业.cpp</div>
+      </div>
+      <div class="exec-strip">
+        <span class="exec-dot"></span>
+        <b id="activeLineLabel">L—</b>
+        <span class="exec-snippet" id="activeSnippet">等待执行…</span>
+      </div>
+      <div class="code-scroll" id="codeScroll" tabindex="0" aria-label="带行号的 C 源码滚动区"></div>
+    </section>
+
+    <!-- Tree + narration -->
+    <section class="center-column">
+      <section class="panel tree-panel" aria-label="二叉树画布">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="panel-index">02</span>
+            <div><h2>二叉树结构</h2><p>测试数组递归建树 · 6 个非空节点</p></div>
+          </div>
+          <div class="current-pill">当前节点 <b id="currentNodeBadge">—</b></div>
+        </div>
+        <div class="tree-area">
+          <svg id="treeSvg" class="tree-svg" viewBox="0 0 800 420" role="img" aria-label="测试二叉树：根节点 1，左子树 2 与 4、5，右子树 3 与 6">
+            <defs>
+              <pattern id="dotGrid" width="26" height="26" patternUnits="userSpaceOnUse">
+                <circle cx="1.2" cy="1.2" r="1.1" fill="#d8e4f2" opacity=".72"/>
+              </pattern>
+              <filter id="nodeShadow" x="-40%" y="-40%" width="180%" height="180%">
+                <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#2a4c75" flood-opacity=".13"/>
+              </filter>
+              <filter id="currentGlow" x="-70%" y="-70%" width="240%" height="240%">
+                <feDropShadow dx="0" dy="2" stdDeviation="7" flood-color="#f26a2e" flood-opacity=".38"/>
+              </filter>
+              <filter id="tagShadow" x="-60%" y="-60%" width="220%" height="220%">
+                <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#17263c" flood-opacity=".24"/>
+              </filter>
+              <filter id="edgeGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#f59e0b" flood-opacity=".55"/>
+              </filter>
+            </defs>
+            <rect width="800" height="420" fill="url(#dotGrid)"/>
+            <g id="edgeLayer"></g>
+            <g id="nodeLayer"></g>
+            <g id="lvTag" class="lv-tag" style="visibility:hidden" aria-hidden="true">
+              <rect x="-22" y="-13" width="44" height="26" rx="10"/>
+              <text x="0" y="0">LV</text>
+            </g>
+            <g id="pointerTag" class="ptr-tag" style="visibility:hidden" aria-hidden="true">
+              <rect x="-18" y="-62" width="36" height="22" rx="11"/>
+              <text id="pointerText" x="0" y="-51">p</text>
+              <path d="M0 -38V-33"/>
+              <circle cx="0" cy="-31" r="2.4"/>
+            </g>
+          </svg>
+        </div>
+        <div class="legend" aria-label="颜色图例">
+          <span class="legend-item"><i class="legend-swatch"></i>未访问</span>
+          <span class="legend-item"><i class="legend-swatch current"></i>当前节点</span>
+          <span class="legend-item"><i class="legend-swatch visited"></i>已访问</span>
+          <span class="legend-item"><i class="legend-swatch stack"></i>在栈中</span>
+          <span class="legend-item"><i class="legend-swatch popped"></i>刚出栈</span>
+          <span class="legend-item"><i class="legend-badge">n/3</i>欧拉访问次数</span>
+        </div>
+      </section>
+
+      <section class="panel narration-panel" aria-live="polite">
+        <div class="narration-head">
+          <span class="step-pill" id="stepPill">STEP 01</span>
+          <span class="action-chip init" id="actionChip">初始化</span>
+          <span class="line-chip" id="lineChip">L—</span>
+        </div>
+        <h2 class="narration-title" id="narrationTitle">准备开始</h2>
+        <p class="narration-text" id="narrationText">正在载入演示数据…</p>
+      </section>
+    </section>
+
+    <!-- Variables / stack / output -->
+    <aside class="side-column" aria-label="运行状态">
+      <section class="panel vars-panel">
+        <div class="panel-head side-panel-head">
+          <div class="panel-title">
+            <span class="panel-index">03</span>
+            <div><h2>变量观察</h2><p>与当前步骤同步更新</p></div>
+          </div>
+          <span class="head-note">实时</span>
+        </div>
+        <table class="vars-table">
+          <thead><tr><th>变量</th><th>当前值</th><th>说明</th></tr></thead>
+          <tbody id="varsBody"></tbody>
+        </table>
+      </section>
+
+      <section class="panel stack-panel">
+        <div class="panel-head side-panel-head">
+          <div class="panel-title">
+            <span class="panel-index">04</span>
+            <div><h2 id="stackTitle">栈</h2><p>栈底 → 栈顶 · top 指针</p></div>
+          </div>
+        </div>
+        <div class="stack-topbar">
+          <span class="top-badge" id="stackTop">top = -1</span>
+          <span class="stack-event" id="stackEvent">空栈</span>
+        </div>
+        <div class="stack-view" id="stackView"></div>
+      </section>
+
+      <section class="panel output-panel">
+        <div class="panel-head side-panel-head">
+          <div class="panel-title">
+            <span class="panel-index">05</span>
+            <div><h2>输出序列</h2><p>visit / printf 依次产生</p></div>
+          </div>
+          <span class="output-count" id="outputCount">0 项</span>
+        </div>
+        <div class="output-sequence" id="outputSequence"></div>
+        <div class="euler-stats" id="eulerStats">
+          <div class="euler-stats-head"><strong>欧拉访问计数</strong><span>每个节点 0 / 3</span></div>
+          <div class="count-grid" id="countGrid"></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <div class="shortcuts">
+      <kbd>←</kbd><span>上一步</span>
+      <kbd>→</kbd><span>下一步</span>
+      <kbd>Space</kbd><span>播放 / 暂停</span>
+      <span>·</span>
+      <span>切换模式会自动回到第 0 步</span>
+    </div>
+    <div class="credit">SINGLE FILE · VANILLA JS · SVG</div>
+  </footer>
+</div>
+
+<script type="text/plain" id="c-source">
+#include <stdio.h>
+#include <stdlib.h>
+#define stacksize 20
+
+// 定义二叉树节点结构
+typedef struct TreeNode {
+    int val;
+    struct TreeNode* lchild;
+    struct TreeNode* rchild;
+} TreeNode;
+
+// 创建新节点
+TreeNode* createNode(int val) {
+    TreeNode* node = (TreeNode*)malloc(sizeof(TreeNode));
+    node->val = val;
+    node->lchild = NULL;
+    node->rchild = NULL;
+    return node;
+}
+
+// 新建树（-1表示NULL）
+TreeNode* createTree(int arr[], int* index) {
+    int val = arr[*index];
+    (*index)++;
+
+    if (val == -1) { // 遇到 -1 表示空节点
+        return NULL;
+    }
+
+    TreeNode* root = createNode(val);
+
+    // 递归建左子树和右子树
+    root->lchild = createTree(arr, index);
+    root->rchild = createTree(arr, index);
+
+    return root;
+}
+
+// 访问节点函数
+void visit(TreeNode* v) {
+    if (v != NULL) {
+        printf("%d ", v->val);
+    }
+}
+
+// 欧拉巡游核心函数
+void eulerTour(TreeNode* v) {
+    if (v == NULL) return;
+
+    visit(v);  // 1. 刚到达节点（"左下"）
+
+    if (v->lchild != NULL) {
+        eulerTour(v->lchild);
+    }
+
+    visit(v);  // 2. 从左子树回来（"左上右下"）
+
+    if (v->rchild != NULL) {
+        eulerTour(v->rchild);
+    }
+
+    visit(v);  // 3. 从右子树回来（"右上"）
+}
+//利用栈实现前序遍历
+void preO(TreeNode* BT) {
+    TreeNode* S[stacksize]; //创建栈
+    int top = -1;
+    TreeNode* p = BT;
+    do {
+        while (p != NULL) {
+            printf("%d ", p->val);  //前序输出
+            if (p->rchild != NULL) {
+                S[++top] = p->rchild;  //将右子节点入栈
+            }
+            p = p->lchild; //左下
+        }
+        if (top != -1) {
+            p = S[top--]; //出栈，同时将指针指向出栈的节点
+        }
+    } while (p != NULL || top != -1);  //栈不为空或p不为空则执行do
+}
+
+//利用栈实现中序遍历
+void inO(TreeNode* BT) {
+    TreeNode* S[stacksize];
+    int top = -1;
+    TreeNode* p = BT;
+
+    while (p != NULL || top != -1) {
+        while (p != NULL) {
+            S[++top] = p;      // 当前结点入栈
+            p = p->lchild;     // 左下
+        }
+
+        p = S[top--];          // 弹出栈顶
+        printf("%d ", p->val); 
+        p = p->rchild;         // 转向右子树
+    }
+}
+
+//利用栈进行后序遍历
+void postO(TreeNode* BT) {
+    TreeNode* S[stacksize];
+    int top = -1;
+    TreeNode* p = BT;
+    TreeNode* LV = NULL;    //上一个访问的节点
+
+    while (p != NULL || top != -1) {
+        while (p != NULL) {
+            S[++top] = p;
+            p = p->lchild;
+        }
+        if (top != -1) {
+            p = S[top];    //回退到父节点
+            if (p->rchild != NULL && p->rchild != LV) {   //右节点不为空且未被访问
+                p = p->rchild;
+
+            }
+            else {                   // 右子树为空或已访问则访问根
+                printf("%d ", p->val);
+                LV = p;
+                top--;                 // 出栈
+                p = NULL;              // 置空，避免重复入栈
+
+            }
+        }
+    }
+}
+
+int main() {
+    int Tree[] = {1,2,4,-1,-1,5,-1,-1,3,-1,6,-1,-1};
+
+    int index = 0; 
+
+    TreeNode* root = createTree(Tree, &index);
+    /*         (1)
+     *        /   \
+     *      (2)   (3)
+     *      / \     \
+     *    (4) (5)   (6)
+     */
+   
+    printf("欧拉巡游访问序列：\n");
+    eulerTour(root);
+    printf("\n\n");//欧拉巡游，每个节点访问三次
+
+    printf("利用栈得到的前序遍历序列：\n");
+    preO(root);
+    printf("\n\n");//栈，前序
+
+    printf("利用栈得到的中序遍历序列：\n");
+    inO(root);
+    printf("\n\n");//栈，中序
+
+    printf("利用栈得到的后序遍历序列：\n");
+    postO(root);
+    printf("\n\n");//栈，后序
+
+    return 0;
+}
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     0. Basic helpers
+     ============================================================ */
+  const $ = (selector, root) => (root || document).querySelector(selector);
+  const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+
+  /* ============================================================
+     1. Tree data & recursive layout
+     ============================================================ */
+  function makeTree() {
+    return {
+      val: 1,
+      left: {
+        val: 2,
+        left: { val: 4, left: null, right: null },
+        right: { val: 5, left: null, right: null }
+      },
+      right: {
+        val: 3,
+        left: null,
+        right: { val: 6, left: null, right: null }
+      }
+    };
+  }
+
+  const tree = makeTree();
+  const nodeById = Object.create(null);
+  const parentById = Object.create(null);
+
+  function registerNodes(node) {
+    if (!node) return;
+    nodeById[node.val] = node;
+    if (node.left) {
+      parentById[node.left.val] = node;
+      registerNodes(node.left);
+    }
+    if (node.right) {
+      parentById[node.right.val] = node;
+      registerNodes(node.right);
+    }
+  }
+  registerNodes(tree);
+
+  function layoutTree(node, minX, maxX, depth) {
+    if (!node) return;
+    node.x = (minX + maxX) / 2;
+    node.y = 96 + depth * 124;
+    node.depth = depth;
+    if (node.left) layoutTree(node.left, minX, node.x, depth + 1);
+    if (node.right) layoutTree(node.right, node.x, maxX, depth + 1);
+  }
+  layoutTree(tree, 72, 728, 0);
+
+  const allNodes = Object.values(nodeById).sort((a, b) => a.val - b.val);
+  const NODE_VALUES = allNodes.map((n) => n.val);
+
+  function zeroCounts() {
+    const counts = Object.create(null);
+    NODE_VALUES.forEach((val) => { counts[val] = 0; });
+    return counts;
+  }
+
+  function ancestorSet(val) {
+    const result = new Set();
+    let cursor = val == null ? null : nodeById[val];
+    while (cursor) {
+      result.add(cursor.val);
+      cursor = parentById[cursor.val] || null;
+    }
+    return result;
+  }
+
+  /* ============================================================
+     2. Mode configuration
+     ============================================================ */
+  const MODES = {
+    euler: {
+      key: 'euler',
+      name: '欧拉巡游',
+      pointer: 'v',
+      stackTitle: '递归调用栈',
+      stackKind: 'call',
+      initialLine: 144
+    },
+    pre: {
+      key: 'pre',
+      name: '栈实现前序遍历',
+      pointer: 'p',
+      stackTitle: '栈 S[20]',
+      stackKind: 'array',
+      initialLine: 68
+    },
+    in: {
+      key: 'in',
+      name: '栈实现中序遍历',
+      pointer: 'p',
+      stackTitle: '栈 S[20]',
+      stackKind: 'array',
+      initialLine: 87
+    },
+    post: {
+      key: 'post',
+      name: '栈实现后序遍历',
+      pointer: 'p',
+      stackTitle: '栈 S[20]',
+      stackKind: 'array',
+      initialLine: 106
+    }
+  };
+
+  /* ============================================================
+     3. Source panel with exact line numbers
+     ============================================================ */
+  const sourceElement = document.getElementById('c-source');
+  const sourceRaw = sourceElement.textContent.replace(/^\r?\n/, '').replace(/\r?\n$/, '');
+  const sourceLines = sourceRaw.split(/\r?\n/);
+  const codeScroll = $('#codeScroll');
+  const lineElements = Object.create(null);
+
+  const C_KEYWORDS = new Set([
+    'int', 'void', 'if', 'else', 'while', 'do', 'for', 'return', 'typedef', 'struct',
+    'sizeof', 'const', 'static', 'break', 'continue', 'char', 'long', 'short'
+  ]);
+  const C_FUNCTIONS = new Set([
+    'printf', 'malloc', 'createNode', 'createTree', 'visit', 'eulerTour', 'preO', 'inO', 'postO', 'main'
+  ]);
+  const C_TYPES = new Set(['TreeNode', 'stacksize', 'NULL']);
+
+  function tokenClass(word) {
+    if (C_KEYWORDS.has(word)) return 'tok-key';
+    if (C_FUNCTIONS.has(word)) return 'tok-fn';
+    if (C_TYPES.has(word)) return 'tok-type';
+    return 'tok-id';
+  }
+
+  function highlightCLine(text, state) {
+    if (!text) return '';
+    const preMatch = /^(\s*)#/.exec(text);
+    if (preMatch) {
+      return escapeHtml(preMatch[1]) +
+        '<span class="tok-pre">' + escapeHtml(text.slice(preMatch[1].length)) + '</span>';
+    }
+
+    let out = '';
+    let i = 0;
+    const n = text.length;
+
+    while (i < n) {
+      if (state.inBlockComment) {
+        const end = text.indexOf('*/', i);
+        if (end === -1) {
+          out += '<span class="tok-comment">' + escapeHtml(text.slice(i)) + '</span>';
+          i = n;
+        } else {
+          out += '<span class="tok-comment">' + escapeHtml(text.slice(i, end + 2)) + '</span>';
+          i = end + 2;
+          state.inBlockComment = false;
+        }
+        continue;
+      }
+
+      const ch = text[i];
+      if (ch === '/' && text[i + 1] === '/') {
+        out += '<span class="tok-comment">' + escapeHtml(text.slice(i)) + '</span>';
+        break;
+      }
+      if (ch === '/' && text[i + 1] === '*') {
+        const end = text.indexOf('*/', i + 2);
+        if (end === -1) {
+          out += '<span class="tok-comment">' + escapeHtml(text.slice(i)) + '</span>';
+          state.inBlockComment = true;
+          i = n;
+        } else {
+          out += '<span class="tok-comment">' + escapeHtml(text.slice(i, end + 2)) + '</span>';
+          i = end + 2;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        let j = i + 1;
+        while (j < n) {
+          if (text[j] === '\\') { j += 2; continue; }
+          if (text[j] === ch) { j += 1; break; }
+          j += 1;
+        }
+        out += '<span class="tok-string">' + escapeHtml(text.slice(i, j)) + '</span>';
+        i = j;
+        continue;
+      }
+      if (/[A-Za-z_]/.test(ch)) {
+        let j = i + 1;
+        while (j < n && /[A-Za-z0-9_]/.test(text[j])) j += 1;
+        const word = text.slice(i, j);
+        out += '<span class="' + tokenClass(word) + '">' + escapeHtml(word) + '</span>';
+        i = j;
+        continue;
+      }
+      if (/[0-9]/.test(ch)) {
+        let j = i + 1;
+        while (j < n && /[0-9]/.test(text[j])) j += 1;
+        out += '<span class="tok-num">' + escapeHtml(text.slice(i, j)) + '</span>';
+        i = j;
+        continue;
+      }
+      out += escapeHtml(ch);
+      i += 1;
+    }
+    return out;
+  }
+
+  function buildCodePanel() {
+    const fragment = document.createDocumentFragment();
+    const commentState = { inBlockComment: false };
+    sourceLines.forEach((text, index) => {
+      const lineNumber = index + 1;
+      const line = document.createElement('div');
+      line.className = 'code-line';
+      line.dataset.line = String(lineNumber);
+
+      const ln = document.createElement('span');
+      ln.className = 'ln';
+      ln.textContent = String(lineNumber);
+
+      const code = document.createElement('span');
+      code.className = 'code-text';
+      code.innerHTML = highlightCLine(text, commentState);
+
+      line.appendChild(ln);
+      line.appendChild(code);
+      fragment.appendChild(line);
+      lineElements[lineNumber] = line;
+    });
+    codeScroll.appendChild(fragment);
+  }
+
+  /* ============================================================
+     4. Step model
+     ============================================================ */
+  function makeStep(modeKey, config) {
+    const mode = MODES[modeKey];
+    const stack = (config.stack || []).map((item, index) => {
+      if (typeof item === 'number') {
+        return { val: item, label: String(item), index };
+      }
+      return Object.assign({}, item, { index });
+    });
+    const output = (config.output || []).slice();
+    const counts = Object.assign(zeroCounts(), config.counts || {});
+    const stackValues = new Set(stack.map((item) => item.val));
+    const outputValues = new Set(output);
+    const statuses = Object.create(null);
+
+    NODE_VALUES.forEach((val) => {
+      let status = 'unvisited';
+      if (outputValues.has(val) || counts[val] > 0) status = 'visited';
+      if (stackValues.has(val)) status = 'stack';
+      if (config.popped === val) status = 'popped';
+      if (config.current === val) status = 'current';
+      statuses[val] = status;
+    });
+
+    const action = config.action
+      ? Object.assign({}, config.action)
+      : { type: 'info', label: '执行' };
+
+    return {
+      mode: modeKey,
+      line: config.line,
+      relatedLines: (config.relatedLines || []).slice(),
+      title: config.title || '',
+      desc: config.desc || '',
+      current: config.current == null ? null : config.current,
+      stack,
+      top: stack.length - 1,
+      lv: config.lv == null ? null : config.lv,
+      output,
+      counts,
+      statuses,
+      action,
+      vars: (config.vars || []).map((row) => Object.assign({}, row)),
+      pointerLabel: mode.pointer,
+      stackTitle: mode.stackTitle,
+      stackKind: mode.stackKind
+    };
+  }
+
+  function varRow(name, value, note) {
+    return { name, value: String(value), note };
+  }
+
+  function eulerVars(current, callStack, counts, output) {
+    const count = current == null ? 0 : (counts[current] || 0);
+    return [
+      varRow('v', current == null ? 'NULL' : current, '递归层当前节点'),
+      varRow('top', callStack.length - 1, '递归栈顶下标'),
+      varRow('深度', callStack.length, 'eulerTour 调用层数'),
+      varRow('count(v)', current == null ? '—' : count + '/3', '当前节点访问次数'),
+      varRow('输出', output.length, '已输出元素个数')
+    ];
+  }
+
+  function stackVars(p, stack, output, lv, withLv) {
+    const rows = [
+      varRow('p', p == null ? 'NULL' : p.val, '当前指针'),
+      varRow('top', stack.length - 1, '栈顶下标'),
+      varRow('S[]', stack.length ? '{' + stack.map((node) => node.val).join(', ') + '}' : '∅', '栈底 → 栈顶'),
+      varRow('输出', output.length, '已输出元素个数')
+    ];
+    if (withLv) rows.splice(3, 0, varRow('LV', lv == null ? 'NULL' : lv.val, '上一个访问节点'));
+    return rows;
+  }
+
+  function callStackSnapshot(callStack) {
+    return callStack.map((node) => ({
+      val: node.val,
+      label: 'euler(' + node.val + ')'
+    }));
+  }
+
+  /* ============================================================
+     5. Euler tour step generator
+     ============================================================ */
+  function buildEulerSteps() {
+    const steps = [];
+    const callStack = [];
+    const counts = zeroCounts();
+    const output = [];
+    let current = tree.val;
+
+    function snapshot(config) {
+      return makeStep('euler', Object.assign({}, config, {
+        current,
+        stack: callStackSnapshot(callStack),
+        output,
+        counts,
+        vars: eulerVars(current, callStack, counts, output)
+      }));
+    }
+
+    steps.push(snapshot({
+      line: MODES.euler.initialLine,
+      title: '准备开始欧拉巡游',
+      desc: '测试二叉树已经由数组构建完成。从根节点 1 出发，每个非空节点会在刚到达、从左子树返回、从右子树返回时各输出一次。',
+      action: { type: 'init', label: '初始化' }
+    }));
+
+    function visit(node, line, prefix) {
+      counts[node.val] += 1;
+      output.push(node.val);
+      current = node.val;
+      steps.push(snapshot({
+        line,
+        relatedLines: [42],
+        title: '节点 ' + node.val + ' 第 ' + counts[node.val] + ' 次访问',
+        desc: prefix + '调用 visit()，printf 输出 ' + node.val + '。当前节点访问次数变为 ' + counts[node.val] + '/3。',
+        action: { type: 'visit', label: 'visit · 输出', node: node.val }
+      }));
+    }
+
+    function walk(node) {
+      callStack.push(node);
+      current = node.val;
+      steps.push(snapshot({
+        line: 47,
+        title: '进入 eulerTour(' + node.val + ')',
+        desc: '递归调用 eulerTour 处理节点 ' + node.val + '，该函数帧压入递归调用栈，当前栈深 ' + callStack.length + '。',
+        action: { type: 'call', label: '函数调用', node: node.val }
+      }));
+
+      visit(node, 50, '刚到达节点 ' + node.val + '，执行第 1 次访问：');
+
+      if (node.left) {
+        steps.push(snapshot({
+          line: 52,
+          title: '检查左孩子',
+          desc: '节点 ' + node.val + ' 的左孩子是 ' + node.left.val + '，非空，准备进入左子树。',
+          action: { type: 'check', label: '左孩子非空', node: node.val }
+        }));
+        steps.push(snapshot({
+          line: 53,
+          title: '递归左子树',
+          desc: '准备调用 eulerTour(' + node.left.val + ')，沿左子树继续深入。',
+          action: { type: 'descend', label: '递归 · 左子树', node: node.val }
+        }));
+        walk(node.left);
+      } else {
+        steps.push(snapshot({
+          line: 52,
+          title: '左孩子为空',
+          desc: '节点 ' + node.val + ' 没有左孩子，跳过左子树递归，直接执行下一次 visit。',
+          action: { type: 'check', label: '左孩子为空', node: node.val }
+        }));
+      }
+
+      visit(
+        node,
+        56,
+        node.left
+          ? '从左子树返回节点 ' + node.val + '，执行第 2 次访问：'
+          : '左子树为空，跳过递归，执行节点 ' + node.val + ' 的第 2 次访问：'
+      );
+
+      if (node.right) {
+        steps.push(snapshot({
+          line: 58,
+          title: '检查右孩子',
+          desc: '节点 ' + node.val + ' 的右孩子是 ' + node.right.val + '，非空，准备进入右子树。',
+          action: { type: 'check', label: '右孩子非空', node: node.val }
+        }));
+        steps.push(snapshot({
+          line: 59,
+          title: '递归右子树',
+          desc: '准备调用 eulerTour(' + node.right.val + ')，沿右子树继续深入。',
+          action: { type: 'descend', label: '递归 · 右子树', node: node.val }
+        }));
+        walk(node.right);
+      } else {
+        steps.push(snapshot({
+          line: 58,
+          title: '右孩子为空',
+          desc: '节点 ' + node.val + ' 没有右孩子，跳过右子树递归，执行最后一次 visit。',
+          action: { type: 'check', label: '右孩子为空', node: node.val }
+        }));
+      }
+
+      visit(
+        node,
+        62,
+        node.right
+          ? '从右子树返回节点 ' + node.val + '，执行第 3 次访问：'
+          : '右子树为空，跳过递归，执行节点 ' + node.val + ' 的第 3 次访问：'
+      );
+
+      callStack.pop();
+      const parent = parentById[node.val] || null;
+      current = parent ? parent.val : null;
+      steps.push(snapshot({
+        line: 63,
+        title: 'eulerTour(' + node.val + ') 返回',
+        desc: parent
+          ? '节点 ' + node.val + ' 的三次访问全部完成，函数返回并弹出递归栈，回到父节点 ' + parent.val + '。'
+          : '根节点 ' + node.val + ' 的巡游完成，函数返回，递归调用栈为空。',
+        action: { type: 'return', label: '函数返回', node: node.val }
+      }));
+    }
+
+    walk(tree);
+    current = null;
+    steps.push(snapshot({
+      line: 144,
+      title: '欧拉巡游完成',
+      desc: '最终输出为：' + output.join(' ') + '。6 个非空节点都恰好访问了 3 次，共输出 ' + output.length + ' 个值。',
+      action: { type: 'final', label: '演示完成' }
+    }));
+
+    return steps;
+  }
+
+  /* ============================================================
+     6. Preorder step generator
+     ============================================================ */
+  function buildPreSteps() {
+    const steps = [];
+    const stack = [];
+    const output = [];
+    let p = tree;
+
+    function snapshot(config) {
+      return makeStep('pre', Object.assign({}, config, {
+        current: p ? p.val : null,
+        stack: stack.map((node) => ({ val: node.val, label: String(node.val) })),
+        output,
+        counts: zeroCounts(),
+        vars: stackVars(p, stack, output, null, false)
+      }));
+    }
+
+    steps.push(snapshot({
+      line: 68,
+      title: '初始化前序遍历',
+      desc: '初始化 p = root = 1、top = -1。栈为空，准备沿左链向下访问，并沿途保存右孩子。',
+      action: { type: 'init', label: '初始化' }
+    }));
+
+    steps.push(snapshot({
+      line: 69,
+      title: '进入 do-while',
+      desc: '开始外层循环。前序遍历的顺序是“根 → 左 → 右”，因此访问当前节点后要先把右孩子压栈。',
+      action: { type: 'loop', label: '循环开始' }
+    }));
+
+    while (true) {
+      while (p) {
+        steps.push(snapshot({
+          line: 70,
+          title: '检查 p 是否为空',
+          desc: 'p 指向节点 ' + p.val + '，p != NULL 成立，进入内层 while，继续访问。',
+          action: { type: 'check', label: 'p ≠ NULL', node: p.val }
+        }));
+
+        output.push(p.val);
+        steps.push(snapshot({
+          line: 71,
+          title: '前序访问节点 ' + p.val,
+          desc: '执行 printf，输出节点 ' + p.val + '。这是前序遍历中“根”的位置。',
+          action: { type: 'visit', label: 'printf · 输出', node: p.val }
+        }));
+
+        if (p.right) {
+          const right = p.right;
+          steps.push(snapshot({
+            line: 72,
+            title: '检查右孩子',
+            desc: '节点 ' + p.val + ' 的右孩子是 ' + right.val + '，非空，需要先入栈保存。',
+            action: { type: 'check', label: '右孩子非空', node: p.val }
+          }));
+          stack.push(right);
+          steps.push(snapshot({
+            line: 73,
+            title: '右孩子 ' + right.val + ' 入栈',
+            desc: '执行 S[++top] = ' + right.val + '，右孩子 ' + right.val + ' 入栈，top 变为 ' + (stack.length - 1) + '。',
+            action: { type: 'push', label: '入栈 +1', node: right.val }
+          }));
+        } else {
+          steps.push(snapshot({
+            line: 72,
+            title: '右孩子为空',
+            desc: '节点 ' + p.val + ' 没有右孩子，跳过入栈，直接沿左链继续。',
+            action: { type: 'check', label: '右孩子为空', node: p.val }
+          }));
+        }
+
+        const previous = p;
+        p = p.left;
+        steps.push(snapshot({
+          line: 75,
+          title: '沿左链下行',
+          desc: p
+            ? '执行 p = p->lchild，p 指向节点 ' + p.val + '。'
+            : '执行 p = p->lchild，p 变为 NULL，内层 while 即将结束。',
+          action: { type: 'descend', label: 'p = p->lchild', node: previous.val }
+        }));
+      }
+
+      steps.push(snapshot({
+        line: 70,
+        title: '内层 while 结束',
+        desc: '此时 p == NULL，说明左链已经走到尽头，准备检查栈中是否还有待访问的右子树。',
+        action: { type: 'check', label: 'p = NULL' }
+      }));
+
+      if (stack.length) {
+        steps.push(snapshot({
+          line: 77,
+          title: '检查栈是否为空',
+          desc: 'top = ' + (stack.length - 1) + '，栈不为空，可以从栈顶取出之前保存的右孩子。',
+          action: { type: 'check', label: '栈非空' }
+        }));
+        const popped = stack.pop();
+        p = popped;
+        steps.push(snapshot({
+          line: 78,
+          title: '节点 ' + popped.val + ' 出栈',
+          desc: '执行 p = S[top--]，弹出节点 ' + popped.val + '，p 指向它；top 变为 ' + (stack.length - 1) + '。',
+          action: { type: 'pop', label: '出栈 −1', node: popped.val, popped: popped.val }
+        }));
+      } else {
+        steps.push(snapshot({
+          line: 77,
+          title: '栈为空',
+          desc: 'top == -1，栈中没有待处理的右子树。',
+          action: { type: 'check', label: '栈为空' }
+        }));
+      }
+
+      const continueLoop = p !== null || stack.length > 0;
+      steps.push(snapshot({
+        line: 80,
+        title: '检查外层循环条件',
+        desc: continueLoop
+          ? 'p 不为空或栈不为空，do-while 条件成立，继续下一轮。'
+          : 'p == NULL 且 top == -1，do-while 条件不成立，遍历结束。',
+        action: { type: 'check', label: '循环条件' }
+      }));
+
+      if (!continueLoop) break;
+    }
+
+    steps.push(snapshot({
+      line: 81,
+      title: '前序遍历完成',
+      desc: '最终输出序列为：' + output.join(' ') + '。',
+      action: { type: 'final', label: '演示完成' }
+    }));
+
+    return steps;
+  }
+
+  /* ============================================================
+     7. Inorder step generator
+     ============================================================ */
+  function buildInSteps() {
+    const steps = [];
+    const stack = [];
+    const output = [];
+    let p = tree;
+
+    function snapshot(config) {
+      return makeStep('in', Object.assign({}, config, {
+        current: p ? p.val : null,
+        stack: stack.map((node) => ({ val: node.val, label: String(node.val) })),
+        output,
+        counts: zeroCounts(),
+        vars: stackVars(p, stack, output, null, false)
+      }));
+    }
+
+    steps.push(snapshot({
+      line: 87,
+      title: '初始化中序遍历',
+      desc: '初始化 p = root = 1、top = -1。中序遍历要先把左链上的节点全部压栈，再弹出访问。',
+      action: { type: 'init', label: '初始化' }
+    }));
+
+    while (true) {
+      const canContinue = p !== null || stack.length > 0;
+      steps.push(snapshot({
+        line: 89,
+        title: '检查外层循环条件',
+        desc: canContinue
+          ? 'p 不为空或栈不为空，条件成立，继续处理。'
+          : 'p == NULL 且 top == -1，条件不成立，中序遍历结束。',
+        action: { type: 'check', label: 'p 或栈非空' }
+      }));
+      if (!canContinue) break;
+
+      while (p) {
+        steps.push(snapshot({
+          line: 90,
+          title: '检查 p 是否为空',
+          desc: 'p 指向节点 ' + p.val + '，进入内层 while，把当前节点压栈后继续向左。',
+          action: { type: 'check', label: 'p ≠ NULL', node: p.val }
+        }));
+        stack.push(p);
+        steps.push(snapshot({
+          line: 91,
+          title: '节点 ' + p.val + ' 入栈',
+          desc: '执行 S[++top] = p，将节点 ' + p.val + ' 压入栈中，top 变为 ' + (stack.length - 1) + '。',
+          action: { type: 'push', label: '入栈 +1', node: p.val }
+        }));
+        p = p.left;
+        steps.push(snapshot({
+          line: 92,
+          title: '继续向左',
+          desc: p
+            ? '执行 p = p->lchild，p 指向节点 ' + p.val + '。'
+            : '执行 p = p->lchild，p 变为 NULL，左链走到尽头。',
+          action: { type: 'descend', label: 'p = p->lchild' }
+        }));
+      }
+
+      steps.push(snapshot({
+        line: 90,
+        title: '内层 while 结束',
+        desc: 'p == NULL，左链已经全部入栈，可以弹出栈顶节点访问。',
+        action: { type: 'check', label: 'p = NULL' }
+      }));
+
+      const popped = stack.pop();
+      p = popped;
+      steps.push(snapshot({
+        line: 95,
+        title: '弹出栈顶节点 ' + popped.val,
+        desc: '执行 p = S[top--]，弹出节点 ' + popped.val + '，p 指向它，top 变为 ' + (stack.length - 1) + '。',
+        action: { type: 'pop', label: '出栈 −1', node: popped.val, popped: popped.val }
+      }));
+
+      output.push(p.val);
+      steps.push(snapshot({
+        line: 96,
+        title: '访问节点 ' + p.val,
+        desc: '执行 printf，输出节点 ' + p.val + '。这是中序遍历中“根”的位置。',
+        action: { type: 'visit', label: 'printf · 输出', node: p.val }
+      }));
+
+      p = p.right;
+      steps.push(snapshot({
+        line: 97,
+        title: '转向右子树',
+        desc: p
+          ? '执行 p = p->rchild，p 指向节点 ' + p.val + '，接下来优先处理它的左链。'
+          : '执行 p = p->rchild，p 变为 NULL，右子树为空。',
+        action: { type: 'descend', label: 'p = p->rchild' }
+      }));
+    }
+
+    steps.push(snapshot({
+      line: 99,
+      title: '中序遍历完成',
+      desc: '最终输出序列为：' + output.join(' ') + '。',
+      action: { type: 'final', label: '演示完成' }
+    }));
+
+    return steps;
+  }
+
+  /* ============================================================
+     8. Postorder step generator
+     ============================================================ */
+  function buildPostSteps() {
+    const steps = [];
+    const stack = [];
+    const output = [];
+    let p = tree;
+    let lv = null;
+
+    function snapshot(config) {
+      return makeStep('post', Object.assign({}, config, {
+        current: p ? p.val : null,
+        stack: stack.map((node) => ({ val: node.val, label: String(node.val) })),
+        output,
+        lv: lv ? lv.val : null,
+        counts: zeroCounts(),
+        vars: stackVars(p, stack, output, lv, true)
+      }));
+    }
+
+    steps.push(snapshot({
+      line: 106,
+      title: '初始化后序遍历',
+      desc: '初始化 p = root = 1、top = -1、LV = NULL。后序遍历需要判断右子树是否已经访问过，才能输出根节点。',
+      action: { type: 'init', label: '初始化' }
+    }));
+
+    while (true) {
+      const canContinue = p !== null || stack.length > 0;
+      steps.push(snapshot({
+        line: 108,
+        title: '检查外层循环条件',
+        desc: canContinue
+          ? 'p 不为空或栈不为空，条件成立，继续后序遍历。'
+          : 'p == NULL 且 top == -1，条件不成立，后序遍历结束。',
+        action: { type: 'check', label: 'p 或栈非空' }
+      }));
+      if (!canContinue) break;
+
+      while (p) {
+        steps.push(snapshot({
+          line: 109,
+          title: '检查 p 是否为空',
+          desc: 'p 指向节点 ' + p.val + '，进入内层 while，将节点压栈后继续向左。',
+          action: { type: 'check', label: 'p ≠ NULL', node: p.val }
+        }));
+        stack.push(p);
+        steps.push(snapshot({
+          line: 110,
+          title: '节点 ' + p.val + ' 入栈',
+          desc: '执行 S[++top] = p，节点 ' + p.val + ' 入栈，top 变为 ' + (stack.length - 1) + '。',
+          action: { type: 'push', label: '入栈 +1', node: p.val }
+        }));
+        p = p.left;
+        steps.push(snapshot({
+          line: 111,
+          title: '沿左链下行',
+          desc: p
+            ? '执行 p = p->lchild，p 指向节点 ' + p.val + '。'
+            : '执行 p = p->lchild，p 变为 NULL，左链走到尽头。',
+          action: { type: 'descend', label: 'p = p->lchild' }
+        }));
+      }
+
+      steps.push(snapshot({
+        line: 109,
+        title: '内层 while 结束',
+        desc: 'p == NULL，左链处理完毕，回退到栈顶节点判断右子树。',
+        action: { type: 'check', label: 'p = NULL' }
+      }));
+
+      if (stack.length) {
+        steps.push(snapshot({
+          line: 113,
+          title: '检查栈是否为空',
+          desc: 'top = ' + (stack.length - 1) + '，栈不为空，可以读取栈顶节点。',
+          action: { type: 'check', label: '栈非空' }
+        }));
+
+        p = stack[stack.length - 1];
+        steps.push(snapshot({
+          line: 114,
+          title: '回退到父节点 ' + p.val,
+          desc: '执行 p = S[top]，读取栈顶节点 ' + p.val + '，但暂时不弹栈，先检查它的右子树。',
+          action: { type: 'peek', label: '读取栈顶', node: p.val }
+        }));
+
+        const right = p.right;
+        const goRight = right !== null && right !== lv;
+        steps.push(snapshot({
+          line: 115,
+          title: '判断右子树是否访问',
+          desc: right === null
+            ? '节点 ' + p.val + ' 的右孩子为 NULL，进入 else 分支，可以输出根节点。'
+            : (right === lv
+              ? '节点 ' + p.val + ' 的右孩子 ' + right.val + ' 等于 LV，说明右子树已访问，可以输出根节点。'
+              : '节点 ' + p.val + ' 的右孩子是 ' + right.val + '，非空且未被访问，需要先进入右子树。'),
+          action: { type: 'check', label: '右子树判断', node: p.val }
+        }));
+
+        if (goRight) {
+          p = right;
+          steps.push(snapshot({
+            line: 116,
+            title: '转向右子树',
+            desc: '执行 p = p->rchild，p 指向节点 ' + p.val + '，先处理它的右子树。',
+            action: { type: 'descend', label: 'p = p->rchild', node: p.val }
+          }));
+        } else {
+          output.push(p.val);
+          steps.push(snapshot({
+            line: 120,
+            title: '输出根节点 ' + p.val,
+            desc: '右子树为空或已访问，执行 printf，输出节点 ' + p.val + '。这是后序遍历中“根”的位置。',
+            action: { type: 'visit', label: 'printf · 输出', node: p.val }
+          }));
+
+          lv = p;
+          steps.push(snapshot({
+            line: 121,
+            title: '更新 LV = ' + p.val,
+            desc: '执行 LV = p，记录刚刚访问的节点为 ' + p.val + '，供父节点判断右子树是否已访问。',
+            action: { type: 'lv', label: '更新 LV', node: p.val }
+          }));
+
+          const popped = stack.pop();
+          steps.push(snapshot({
+            line: 122,
+            title: '节点 ' + popped.val + ' 出栈',
+            desc: '执行 top--，节点 ' + popped.val + ' 出栈；此时 p 仍暂时指向该节点。',
+            action: { type: 'pop', label: '出栈 −1', node: popped.val, popped: popped.val }
+          }));
+
+          p = null;
+          steps.push(snapshot({
+            line: 123,
+            title: 'p = NULL',
+            desc: '执行 p = NULL，避免同一节点被重复压栈；接下来回到外层循环。',
+            action: { type: 'descend', label: 'p = NULL', node: popped.val }
+          }));
+        }
+      }
+    }
+
+    steps.push(snapshot({
+      line: 127,
+      title: '后序遍历完成',
+      desc: '最终输出序列为：' + output.join(' ') + '。',
+      action: { type: 'final', label: '演示完成' }
+    }));
+
+    return steps;
+  }
+
+  const STEP_BUILDERS = {
+    euler: buildEulerSteps,
+    pre: buildPreSteps,
+    in: buildInSteps,
+    post: buildPostSteps
+  };
+
+  /* ============================================================
+     9. SVG tree construction & rendering
+     ============================================================ */
+  const edgeLayer = $('#edgeLayer');
+  const nodeLayer = $('#nodeLayer');
+  const pointerTag = $('#pointerTag');
+  const pointerText = $('#pointerText');
+  const lvTag = $('#lvTag');
+  const nodeElements = Object.create(null);
+  const edgeElements = [];
+
+  function edgeGeometry(parent, child) {
+    const dx = child.x - parent.x;
+    const dy = child.y - parent.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const radius = 31;
+    return {
+      x1: parent.x + ux * radius,
+      y1: parent.y + uy * radius,
+      x2: child.x - ux * (radius + 2),
+      y2: child.y - uy * (radius + 2)
+    };
+  }
+
+  function buildTreeSvg() {
+    const edgeMarkup = [];
+    const nodeMarkup = [];
+    allNodes.forEach((node) => {
+      if (node.left) {
+        const g = edgeGeometry(node, node.left);
+        edgeMarkup.push(
+          '<line class="tree-edge" data-parent="' + node.val + '" data-child="' + node.left.val + '" ' +
+          'x1="' + g.x1.toFixed(1) + '" y1="' + g.y1.toFixed(1) + '" ' +
+          'x2="' + g.x2.toFixed(1) + '" y2="' + g.y2.toFixed(1) + '"></line>'
+        );
+      }
+      if (node.right) {
+        const g = edgeGeometry(node, node.right);
+        edgeMarkup.push(
+          '<line class="tree-edge" data-parent="' + node.val + '" data-child="' + node.right.val + '" ' +
+          'x1="' + g.x1.toFixed(1) + '" y1="' + g.y1.toFixed(1) + '" ' +
+          'x2="' + g.x2.toFixed(1) + '" y2="' + g.y2.toFixed(1) + '"></line>'
+        );
+      }
+    });
+
+    allNodes.forEach((node) => {
+      nodeMarkup.push(
+        '<g class="tnode" id="tnode-' + node.val + '" transform="translate(' + node.x + ',' + node.y + ')" aria-label="节点 ' + node.val + '">' +
+          '<circle class="halo" r="43"></circle>' +
+          '<circle class="disc" r="31"></circle>' +
+          '<text class="val" x="0" y="1">' + node.val + '</text>' +
+          '<g class="badge" style="opacity:0">' +
+            '<rect x="-23" y="35" width="46" height="19" rx="6"></rect>' +
+            '<text class="badge-text" x="0" y="44.5"></text>' +
+          '</g>' +
+        '</g>'
+      );
+    });
+
+    edgeLayer.innerHTML = edgeMarkup.join('');
+    nodeLayer.innerHTML = nodeMarkup.join('');
+
+    allNodes.forEach((node) => {
+      nodeElements[node.val] = document.getElementById('tnode-' + node.val);
+    });
+    $$('.tree-edge', edgeLayer).forEach((edge) => {
+      edgeElements.push({
+        el: edge,
+        parent: Number(edge.dataset.parent),
+        child: Number(edge.dataset.child)
+      });
+    });
+  }
+
+  function renderTree(step) {
+    const current = step.current;
+    const outputSet = new Set(step.output);
+    const stackValues = new Set(step.stack.map((item) => item.val));
+    const counts = step.counts || {};
+    const path = ancestorSet(current);
+    const isEuler = step.mode === 'euler';
+
+    allNodes.forEach((node) => {
+      const el = nodeElements[node.val];
+      if (!el) return;
+      const visited = outputSet.has(node.val) || (counts[node.val] || 0) > 0;
+      el.classList.toggle('current', current === node.val);
+      el.classList.toggle('visited', visited);
+      el.classList.toggle('in-stack', stackValues.has(node.val));
+      el.classList.toggle('popped', step.action.type === 'pop' && step.action.node === node.val);
+      el.classList.toggle('pushed', step.action.type === 'push' && step.action.node === node.val);
+      el.classList.toggle('badge-complete', isEuler && (counts[node.val] || 0) >= 3);
+
+      const badge = el.querySelector('.badge');
+      const badgeText = el.querySelector('.badge-text');
+      let text = '';
+      let show = true;
+
+      if (isEuler) {
+        text = (counts[node.val] || 0) + '/3';
+      } else {
+        const stackIndex = step.stack.findIndex((item) => item.val === node.val);
+        if (stackIndex !== -1) {
+          text = 'S[' + stackIndex + ']';
+        } else if (step.action.type === 'pop' && step.action.node === node.val) {
+          text = 'OUT';
+        } else if (visited) {
+          text = '✓';
+        } else {
+          show = false;
+        }
+      }
+
+      if (show) {
+        badgeText.textContent = text;
+        badge.style.opacity = '1';
+      } else {
+        badge.style.opacity = '0';
+      }
+
+      // Update aria label with the current state for assistive technology.
+      const stateLabel = current === node.val ? '当前节点' :
+        (stackValues.has(node.val) ? '在栈中' : (visited ? '已访问' : '未访问'));
+      el.setAttribute('aria-label', '节点 ' + node.val + '，' + stateLabel);
+    });
+
+    edgeElements.forEach((edge) => {
+      edge.el.classList.toggle('active', path.has(edge.child) && path.has(edge.parent));
+    });
+
+    if (current != null && nodeById[current]) {
+      const node = nodeById[current];
+      pointerTag.setAttribute('transform', 'translate(' + node.x + ',' + node.y + ')');
+      pointerTag.style.visibility = 'visible';
+      pointerText.textContent = step.pointerLabel;
+    } else {
+      pointerTag.style.visibility = 'hidden';
+    }
+
+    if (step.lv != null && nodeById[step.lv]) {
+      const lvNode = nodeById[step.lv];
+      lvTag.setAttribute('transform', 'translate(' + (lvNode.x - 68) + ',' + lvNode.y + ')');
+      lvTag.style.visibility = 'visible';
+    } else {
+      lvTag.style.visibility = 'hidden';
+    }
+  }
+
+  /* ============================================================
+     10. UI renderers
+     ============================================================ */
+  const stepCounter = $('#stepCounter');
+  const progressFill = $('#progressFill');
+  const activeLineLabel = $('#activeLineLabel');
+  const activeSnippet = $('#activeSnippet');
+  const currentNodeBadge = $('#currentNodeBadge');
+  const stepPill = $('#stepPill');
+  const actionChip = $('#actionChip');
+  const narrationTitle = $('#narrationTitle');
+  const narrationText = $('#narrationText');
+  const lineChip = $('#lineChip');
+  const varsBody = $('#varsBody');
+  const stackTitle = $('#stackTitle');
+  const stackTop = $('#stackTop');
+  const stackEvent = $('#stackEvent');
+  const stackView = $('#stackView');
+  const outputSequence = $('#outputSequence');
+  const outputCount = $('#outputCount');
+  const eulerStats = $('#eulerStats');
+  const countGrid = $('#countGrid');
+  const speedLabel = $('#speedLabel');
+  const speedRange = $('#speedRange');
+  const playBtn = $('#playBtn');
+  const pauseBtn = $('#pauseBtn');
+  const prevBtn = $('#prevBtn');
+  const nextBtn = $('#nextBtn');
+  const resetBtn = $('#resetBtn');
+
+  let highlightedLines = [];
+
+  function renderCodeLine(step) {
+    highlightedLines.forEach((line) => {
+      if (lineElements[line]) {
+        lineElements[line].classList.remove('active', 'related');
+      }
+    });
+    highlightedLines = [];
+
+    const primary = lineElements[step.line];
+    if (primary) {
+      primary.classList.add('active');
+      highlightedLines.push(step.line);
+    }
+    (step.relatedLines || []).forEach((num) => {
+      if (num !== step.line && lineElements[num]) {
+        lineElements[num].classList.add('related');
+        highlightedLines.push(num);
+      }
+    });
+
+    activeLineLabel.textContent = 'L' + step.line;
+    lineChip.textContent = 'L' + step.line;
+    const raw = sourceLines[step.line - 1] || '';
+    activeSnippet.textContent = raw.trim().replace(/\s+/g, ' ') || '（空行）';
+
+    if (primary) {
+      requestAnimationFrame(() => {
+        const target = primary.offsetTop - codeScroll.clientHeight / 2 + primary.offsetHeight / 2;
+        // Long jumps (for example L127 -> L144) should snap; nearby steps feel better with a short glide.
+        const distance = Math.abs(target - codeScroll.scrollTop);
+        codeScroll.scrollTo({
+          top: Math.max(0, target),
+          behavior: (distance > codeScroll.clientHeight * 0.7 || playing) ? 'auto' : 'smooth'
+        });
+      });
+    }
+  }
+
+  function renderNarration(step, index) {
+    stepPill.textContent = 'STEP ' + pad2(index + 1);
+    actionChip.className = 'action-chip ' + step.action.type;
+    actionChip.textContent = step.action.label;
+    narrationTitle.textContent = step.title;
+    narrationText.textContent = step.desc;
+    currentNodeBadge.textContent = step.current == null ? '—' : String(step.current);
+  }
+
+  function renderVars(step, previousStep) {
+    const previousValues = Object.create(null);
+    if (previousStep) {
+      previousStep.vars.forEach((row) => { previousValues[row.name] = row.value; });
+    }
+
+    varsBody.innerHTML = step.vars.map((row) => {
+      const changed = previousStep && previousValues[row.name] !== row.value;
+      return '<tr' + (changed ? ' class="changed"' : '') + '>' +
+        '<td class="var-name">' + escapeHtml(row.name) + '</td>' +
+        '<td class="var-value"><code title="' + escapeHtml(row.value) + '">' + escapeHtml(row.value) + '</code></td>' +
+        '<td class="var-note">' + escapeHtml(row.note) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderStack(step) {
+    stackTitle.textContent = step.stackTitle;
+    stackTop.textContent = 'top = ' + step.top;
+
+    const action = step.action;
+    stackEvent.className = 'stack-event';
+    if (action.type === 'push') {
+      stackEvent.classList.add('push');
+      stackEvent.textContent = '↑ 入栈 +' + action.node;
+    } else if (action.type === 'pop') {
+      stackEvent.classList.add('pop');
+      stackEvent.textContent = '↓ 出栈 ' + action.node;
+    } else if (action.type === 'peek') {
+      stackEvent.classList.add('peek');
+      stackEvent.textContent = '◎ 读取栈顶 ' + action.node;
+    } else if (step.stack.length === 0) {
+      stackEvent.textContent = '空栈';
+    } else {
+      stackEvent.textContent = step.stackKind === 'call' ? '递归调用中' : '等待下一操作';
+    }
+
+    if (!step.stack.length) {
+      stackView.innerHTML =
+        '<div class="stack-empty">' +
+          '<span class="empty-icon">∅</span>' +
+          '<strong>栈为空</strong>' +
+          '<small>top = -1</small>' +
+        '</div>';
+      return;
+    }
+
+    const rows = step.stack.slice().reverse().map((item) => {
+      const isTop = item.index === step.top;
+      const flash =
+        (action.type === 'push' && action.node === item.val && isTop) ? ' just-pushed' :
+        (action.type === 'peek' && action.node === item.val && isTop) ? ' just-peeked' : '';
+      return '<div class="stack-cell' + (isTop ? ' is-top' : '') + flash + '">' +
+        '<span class="stack-pos">S[' + item.index + ']</span>' +
+        '<span class="stack-val">' + escapeHtml(item.label || item.val) + '</span>' +
+        (isTop ? '<span class="stack-top-mark">TOP</span>' : '') +
+      '</div>';
+    }).join('');
+
+    stackView.innerHTML =
+      '<div class="stack-direction">STACK TOP ↓</div>' +
+      rows +
+      '<div class="stack-base">栈底</div>';
+  }
+
+  function renderOutput(step) {
+    outputCount.textContent = step.output.length + ' 项';
+
+    if (!step.output.length) {
+      outputSequence.innerHTML = '<span class="out-empty">等待 visit / printf 产生输出…</span>';
+    } else {
+      outputSequence.innerHTML = step.output.map((value, index) => {
+        const latest = index === step.output.length - 1 ? ' latest' : '';
+        return '<span class="out-token' + latest + '">' + value + '</span>';
+      }).join('');
+    }
+
+    const isEuler = step.mode === 'euler';
+    eulerStats.hidden = !isEuler;
+    if (isEuler) {
+      countGrid.innerHTML = allNodes.map((node) => {
+        const count = step.counts[node.val] || 0;
+        const done = count >= 3;
+        return '<div class="count-card' + (done ? ' done' : '') + '">' +
+          '<div class="count-card-head">' +
+            '<span class="count-node">' + node.val + '</span>' +
+            '<b>' + count + '/3</b>' +
+          '</div>' +
+          '<div class="count-bar"><i style="width:' + (count / 3 * 100) + '%"></i></div>' +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  function renderControls(index, total) {
+    stepCounter.textContent = (index + 1) + ' / ' + total;
+    progressFill.style.width = (total <= 1 ? 0 : (index / (total - 1)) * 100) + '%';
+    prevBtn.disabled = index <= 0;
+    nextBtn.disabled = index >= total - 1;
+    playBtn.disabled = playing;
+    pauseBtn.disabled = !playing;
+  }
+
+  function renderAll() {
+    const step = currentSteps[currentIndex];
+    if (!step) return;
+    const previousStep = currentIndex > 0 ? currentSteps[currentIndex - 1] : null;
+
+    renderCodeLine(step);
+    renderNarration(step, currentIndex);
+    renderTree(step);
+    renderVars(step, previousStep);
+    renderStack(step);
+    renderOutput(step);
+    renderControls(currentIndex, currentSteps.length);
+  }
+
+  /* ============================================================
+     11. Playback
+     ============================================================ */
+  let currentSteps = [];
+  let currentIndex = 0;
+  let speed = 1;
+  let playing = false;
+  let playTimer = null;
+
+  function stopTimer() {
+    if (playTimer !== null) {
+      clearTimeout(playTimer);
+      playTimer = null;
+    }
+  }
+
+  function pause() {
+    playing = false;
+    stopTimer();
+    renderControls(currentIndex, currentSteps.length);
+  }
+
+  function tick() {
+    if (!playing) return;
+    stopTimer();
+    const delay = 1100 / speed;
+    playTimer = setTimeout(() => {
+      if (!playing) return;
+      if (currentIndex < currentSteps.length - 1) {
+        currentIndex += 1;
+        renderAll();
+        tick();
+      } else {
+        playing = false;
+        playTimer = null;
+        renderControls(currentIndex, currentSteps.length);
+      }
+    }, delay);
+  }
+
+  function play() {
+    if (playing) return;
+    if (currentIndex >= currentSteps.length - 1) {
+      currentIndex = 0;
+      renderAll();
+    }
+    playing = true;
+    renderControls(currentIndex, currentSteps.length);
+    tick();
+  }
+
+  function goTo(index) {
+    pause();
+    currentIndex = Math.max(0, Math.min(currentSteps.length - 1, index));
+    renderAll();
+  }
+
+  function nextStep() {
+    if (currentIndex < currentSteps.length - 1) {
+      goTo(currentIndex + 1);
+    }
+  }
+
+  function prevStep() {
+    if (currentIndex > 0) {
+      goTo(currentIndex - 1);
+    }
+  }
+
+  function reset() {
+    pause();
+    currentIndex = 0;
+    renderAll();
+  }
+
+  function updateSpeed() {
+    speed = Number(speedRange.value);
+    const display = speed.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    speedLabel.textContent = display + '×';
+    const min = Number(speedRange.min);
+    const max = Number(speedRange.max);
+    const percentage = ((speed - min) / (max - min)) * 100;
+    speedRange.style.setProperty('--fill', percentage + '%');
+    if (playing) {
+      tick();
+    }
+  }
+
+  function setMode(modeKey) {
+    pause();
+    currentSteps = STEP_BUILDERS[modeKey]();
+    currentIndex = 0;
+    $$('.mode-btn').forEach((button) => {
+      const active = button.dataset.mode === modeKey;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    renderAll();
+  }
+
+  /* ============================================================
+     12. Bind events & boot
+     ============================================================ */
+  function bindEvents() {
+    $$('.mode-btn').forEach((button) => {
+      button.addEventListener('click', () => setMode(button.dataset.mode));
+    });
+    prevBtn.addEventListener('click', prevStep);
+    nextBtn.addEventListener('click', nextStep);
+    playBtn.addEventListener('click', play);
+    pauseBtn.addEventListener('click', pause);
+    resetBtn.addEventListener('click', reset);
+    speedRange.addEventListener('input', updateSpeed);
+
+    document.addEventListener('keydown', (event) => {
+      const target = event.target;
+      if (target && target.closest && target.closest('input, select, textarea, button, a')) return;
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        nextStep();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        prevStep();
+      } else if (event.code === 'Space') {
+        event.preventDefault();
+        if (playing) pause();
+        else play();
+      }
+    });
+  }
+
+  function boot() {
+    buildCodePanel();
+    buildTreeSvg();
+    bindEvents();
+    updateSpeed();
+    currentSteps = STEP_BUILDERS.euler();
+    currentIndex = 0;
+    renderAll();
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

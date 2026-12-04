@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>前序和中序构建二叉树</title>
+
+  <style>
+    :root {
+      --blue: #2563eb;
+      --blue-light: #dbeafe;
+      --orange: #ea580c;
+      --ink: #172033;
+      --muted: #64748b;
+      --line: #d8e0ec;
+      --page: #f3f6fb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--page);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 350px;
+      gap: 14px;
+      max-width: 1700px;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    .left-panel,
+    .code-panel {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(31, 45, 70, 0.06);
+    }
+
+    .left-panel {
+      min-width: 0;
+      padding: 14px;
+    }
+
+    .code-panel {
+      position: sticky;
+      top: 14px;
+      height: calc(100vh - 28px);
+      min-height: 480px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 21px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .subtitle,
+    .small-note {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    button {
+      padding: 8px 13px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--blue);
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #e8edf5;
+      color: var(--ink);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #progress {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .playback-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .progress-control {
+      flex: 1 1 280px;
+      min-width: min(100%, 280px);
+    }
+
+    .progress-control input {
+      flex: 1;
+      min-width: 90px;
+    }
+
+    .speed-control {
+      flex: 0 0 auto;
+    }
+
+    .speed-control input {
+      width: 100px;
+    }
+
+    .playback-control input[type="range"] {
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .message {
+      min-height: 48px;
+      padding: 10px 12px;
+      border-left: 4px solid var(--blue);
+      border-radius: 5px;
+      background: #eff6ff;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .tree-panel,
+    .array-panel {
+      margin-top: 12px;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fff;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    /*
+      SVG 使用固定的 viewBox 比例。
+      每个结点的 x、y 坐标固定，因此执行步骤时不会改变位置。
+    */
+    #treeSvg {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1000 / 650;
+    }
+
+    .tree-guide {
+      stroke: #dce3ed;
+      stroke-width: 5;
+      stroke-linecap: round;
+    }
+
+    .tree-edge {
+      stroke: #64748b;
+      stroke-width: 5;
+      stroke-linecap: round;
+    }
+
+    .tree-node circle {
+      fill: #fff;
+      stroke: #64748b;
+      stroke-width: 4;
+    }
+
+    .tree-node.active-node circle {
+      fill: var(--blue-light);
+      stroke: var(--blue);
+      stroke-width: 5;
+    }
+
+    .node-id {
+      fill: var(--ink);
+      font-size: 30px;
+      font-weight: 800;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+
+    .node-data {
+      fill: var(--muted);
+      font-family: monospace;
+      font-size: 15px;
+      text-anchor: middle;
+    }
+
+    .array-line {
+      display: grid;
+      grid-template-columns: 105px minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+      margin: 8px 0;
+    }
+
+    .array-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .cards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .card {
+      width: 38px;
+      height: 42px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #aebbd0;
+      border-radius: 7px;
+      background: #fff;
+    }
+
+    .card .num {
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .card .val {
+      color: var(--muted);
+      font-family: monospace;
+      font-size: 12px;
+    }
+
+    .card.pre-focus {
+      border: 2px solid var(--blue);
+      background: var(--blue-light);
+    }
+
+    .card.in-focus {
+      border: 2px solid var(--orange);
+      background: #fff7ed;
+    }
+
+    .code-header {
+      padding: 13px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .code-header p {
+      margin: 5px 0 0;
+    }
+
+    .code-lines {
+      overflow: auto;
+      padding: 9px 7px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 25px minmax(0, 1fr);
+      padding: 2px 5px;
+      border-radius: 4px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .code-line.active {
+      outline: 1px solid #93c5fd;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-weight: 700;
+    }
+
+    .line-no {
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    .code-footer {
+      margin-top: auto;
+      padding: 10px 13px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .code-panel {
+        position: static;
+        height: 520px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 7px;
+      }
+
+      .left-panel {
+        padding: 9px;
+      }
+
+      .array-line {
+        grid-template-columns: 1fr;
+      }
+
+      .card {
+        width: 32px;
+        height: 37px;
+      }
+
+      .progress-control {
+        flex-basis: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="layout">
+    <main class="left-panel">
+      <h1>前序遍历 + 中序遍历构建二叉树</h1>
+      <div class="subtitle">
+        前序遍历确定当前根结点，中序遍历划分左、右子树。
+      </div>
+
+      <div class="toolbar">
+        <button id="prevBtn" class="secondary">上一步</button>
+        <button id="nextBtn">下一步</button>
+        <button id="playBtn" class="secondary">自动播放</button>
+        <button id="resetBtn" class="secondary">重置</button>
+
+        <label class="playback-control progress-control" for="stepProgress">
+          <span>进度</span>
+          <input
+            id="stepProgress"
+            type="range"
+            min="0"
+            max="1"
+            value="0"
+            step="1"
+            aria-label="演示进度"
+          >
+          <span id="progress" aria-live="polite">步骤 0 / 0</span>
+        </label>
+
+        <label class="playback-control speed-control" for="speedRange">
+          <span>速度</span>
+          <input
+            id="speedRange"
+            type="range"
+            min="0.5"
+            max="2"
+            step="0.25"
+            value="1"
+            aria-label="自动播放速度"
+          >
+          <output id="speedValue" for="speedRange">1.00×</output>
+        </label>
+      </div>
+
+      <div id="message" class="message">
+        点击“下一步”开始。注意观察前序如何选出根结点，以及中序如何确定左右子树。
+      </div>
+
+      <!-- 将二叉树放在遍历序列上方 -->
+      <section class="tree-panel">
+        <div class="section-heading">
+          <h2>二叉树构建过程</h2>
+          <span class="small-note">结点位置固定，只显示构建进度</span>
+        </div>
+        <svg id="treeSvg" viewBox="0 0 1000 650" aria-label="二叉树构建过程"></svg>
+      </section>
+
+      <!-- 前序和中序序列 -->
+      <section class="array-panel">
+        <div class="section-heading">
+          <h2>遍历序列</h2>
+          <span class="small-note">蓝色：当前前序根候选　橙色：中序查找位置</span>
+        </div>
+
+        <div class="array-line">
+          <div class="array-label">前序 preorder</div>
+          <div id="preCards" class="cards"></div>
+        </div>
+
+        <div class="array-line">
+          <div class="array-label">中序 inorder</div>
+          <div id="inCards" class="cards"></div>
+        </div>
+
+        <div class="small-note">
+          前序：根 → 左子树 → 右子树；中序：左子树 → 根 → 右子树。
+          卡片大数字是结点编号，小字符是结点数据。
+        </div>
+      </section>
+    </main>
+
+    <aside class="code-panel">
+      <div class="code-header">
+        <h2>buildTree 当前执行位置</h2>
+        <p class="small-note">当前执行的 C 代码行会高亮显示。</p>
+      </div>
+
+      <div id="codeLines" class="code-lines"></div>
+
+      <div class="code-footer">
+        前序范围的第一个结点是根；在中序中找到根的位置后，根左侧属于左子树，右侧属于右子树。
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // 前序和中序数组使用结点编号，而不是结点数据。
+    // 这样可以区分数据相同的结点，例如编号 1 和编号 9 的数据都是 '-'。
+    const preorder = [1, 2, 4, 5, 8, 9, 10, 11, 3, 6, 7];
+    const inorder  = [4, 2, 8, 5, 10, 9, 11, 1, 6, 3, 7];
+
+    // 编号对应的数据。
+    const data = {
+      1: "-", 2: "+", 3: "/", 4: "a", 5: "*",
+      6: "e", 7: "f", 8: "b", 9: "-", 10: "c", 11: "d"
+    };
+
+    // 每个结点的固定坐标。
+    const positions = {
+      1: [500, 55],
+      2: [235, 175],
+      3: [765, 175],
+      4: [95, 315],
+      5: [370, 315],
+      6: [650, 315],
+      7: [905, 315],
+      8: [290, 450],
+      9: [455, 450],
+      10: [390, 575],
+      11: [520, 575]
+    };
+
+    // 完整二叉树中可能出现的连线。
+    const possibleEdges = [
+      [1, 2], [1, 3], [2, 4], [2, 5], [5, 8],
+      [5, 9], [9, 10], [9, 11], [3, 6], [3, 7]
+    ];
+
+    // 右侧显示的关键 C 代码。
+    const code = [
+      ["signature", "TreeNode *buildTree(...) {"],
+      ["baseCheck", "    if (preLeft > preRight || inLeft > inRight) {"],
+      ["nullReturn", "        return NULL;"],
+      ["root", "    int rootId = preorder[preLeft];"],
+      ["loop", "    for (int i = inLeft; i <= inRight; i++) {"],
+      ["compare", "        if (inorder[i] == rootId) {"],
+      ["found", "            rootIndex = i;"],
+      ["break", "            break;"],
+      ["invalid", "    if (rootIndex == -1) return NULL;"],
+      ["allocate", "    TreeNode *root = malloc(sizeof(TreeNode));"],
+      ["initialize", "    root->id = rootId;"],
+      ["data", "    root->data = data[rootId];"],
+      ["nullChildren", "    root->left = NULL; root->right = NULL;"],
+      ["count", "    int leftCount = rootIndex - inLeft;"],
+      ["leftCall", "    root->left = buildTree(左子树范围);"],
+      ["rightCall", "    root->right = buildTree(右子树范围);"],
+      ["return", "    return root;"],
+      ["end", "}"]
+    ];
+
+    const svg = document.getElementById("treeSvg");
+    const preCardsEl = document.getElementById("preCards");
+    const inCardsEl = document.getElementById("inCards");
+    const codeLinesEl = document.getElementById("codeLines");
+    const progressSlider = document.getElementById("stepProgress");
+    const speedRange = document.getElementById("speedRange");
+    const speedValue = document.getElementById("speedValue");
+
+    const steps = [];
+    let currentStep = 0;
+    let timer = null;
+
+    // 创建遍历序列卡片。
+    function makeCard(id, className) {
+      return `
+        <div class="card ${className}" data-id="${id}">
+          <span class="num">${id}</span>
+          <span class="val">${data[id]}</span>
+        </div>
+      `;
+    }
+
+    preCardsEl.innerHTML = preorder.map(id => makeCard(id, "pre-card")).join("");
+    inCardsEl.innerHTML = inorder.map(id => makeCard(id, "in-card")).join("");
+
+    // 给中序卡片记录它在数组中的下标。
+    [...inCardsEl.children].forEach((card, index) => {
+      card.dataset.index = index;
+    });
+
+    // 创建右侧代码行。
+    code.forEach(([key, text], index) => {
+      const row = document.createElement("div");
+      row.className = "code-line";
+      row.dataset.key = key;
+
+      const number = document.createElement("span");
+      number.className = "line-no";
+      number.textContent = index + 1;
+
+      const source = document.createElement("span");
+      source.textContent = text;
+
+      row.append(number, source);
+      codeLinesEl.appendChild(row);
+    });
+
+    /*
+     * 初始化 SVG。
+     * 所有线和圆圈只创建一次，执行下一步时只改变显示状态，
+     * 不重新创建、不移动结点。
+     */
+    const edgeElements = new Map();
+    const nodeElements = new Map();
+
+    function createSvgElement(name, attributes = {}) {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+      for (const [key, value] of Object.entries(attributes)) {
+        element.setAttribute(key, value);
+      }
+      return element;
+    }
+
+    // 先画淡色参考线，让学生能看出完整树的大致结构。
+    possibleEdges.forEach(([from, to]) => {
+      const [x1, y1] = positions[from];
+      const [x2, y2] = positions[to];
+
+      svg.appendChild(createSvgElement("line", {
+        class: "tree-guide",
+        x1, y1, x2, y2
+      }));
+    });
+
+    // 再创建实际连线。开始时隐藏，递归返回时再显示。
+    possibleEdges.forEach(([from, to]) => {
+      const [x1, y1] = positions[from];
+      const [x2, y2] = positions[to];
+      const key = `${from}-${to}`;
+
+      const line = createSvgElement("line", {
+        class: "tree-edge",
+        x1, y1, x2, y2,
+        visibility: "hidden"
+      });
+
+      svg.appendChild(line);
+      edgeElements.set(key, line);
+    });
+
+    // 创建所有结点圆圈。未构建的结点先隐藏。
+    Object.keys(positions).forEach(idText => {
+      const id = Number(idText);
+      const [x, y] = positions[id];
+
+      const group = createSvgElement("g", {
+        class: "tree-node",
+        visibility: "hidden"
+      });
+
+      group.appendChild(createSvgElement("circle", {
+        cx: x,
+        cy: y,
+        r: 43
+      }));
+
+      const idTextElement = createSvgElement("text", {
+        class: "node-id",
+        x,
+        y: y - 8
+      });
+      idTextElement.textContent = id;
+      group.appendChild(idTextElement);
+
+      const dataTextElement = createSvgElement("text", {
+        class: "node-data",
+        x,
+        y: y + 22
+      });
+      dataTextElement.textContent = `data: ${data[id]}`;
+      group.appendChild(dataTextElement);
+
+      svg.appendChild(group);
+      nodeElements.set(id, group);
+    });
+
+    /*
+     * 保存每一步的演示状态：
+     * 已创建结点、已连接的边、当前高亮结点、卡片焦点和代码行。
+     */
+    const created = new Set();
+    const edges = [];
+    const callFrames = [];
+
+    function emit(kind, line, message, options = {}) {
+      const frame = callFrames[callFrames.length - 1];
+
+      steps.push({
+        kind,
+        line,
+        message,
+        created: [...created],
+        edges: edges.map(edge => ({ ...edge })),
+        activeNode: options.activeNode !== undefined
+          ? options.activeNode
+          : (frame ? frame.rootId : null),
+        preFocus: options.preFocus ?? null,
+        inFocus: options.inFocus ?? null
+      });
+    }
+
+    // 模拟 C 语言中的 buildTree 递归过程，并逐步生成讲解画面。
+    function buildDemoTree(preLeft, preRight, inLeft, inRight) {
+      const frame = {
+        preLeft,
+        preRight,
+        inLeft,
+        inRight,
+        rootId: null
+      };
+
+      callFrames.push(frame);
+
+      emit(
+        "enter",
+        "signature",
+        `调用 buildTree：前序范围 [${preLeft}, ${preRight}]，中序范围 [${inLeft}, ${inRight}]。`
+      );
+
+      emit("base", "baseCheck", "先检查当前前序和中序范围是否为空。");
+
+      // 空范围表示空子树，返回 NULL。
+      if (preLeft > preRight || inLeft > inRight) {
+        emit("null", "nullReturn", "当前范围为空，返回 NULL，表示这里没有结点。");
+        callFrames.pop();
+        return null;
+      }
+
+      // 前序遍历当前范围的第一个编号就是根结点。
+      const rootId = preorder[preLeft];
+      frame.rootId = rootId;
+
+      emit(
+        "root",
+        "root",
+        `前序范围的第一个编号是 ${rootId}，因此它是当前子树的根结点。`,
+        { activeNode: rootId, preFocus: rootId }
+      );
+
+      // 在当前中序范围内查找根结点。
+      let rootIndex = -1;
+
+      emit(
+        "search",
+        "loop",
+        `在中序下标 ${inLeft} 到 ${inRight} 之间查找编号 ${rootId}。`,
+        { activeNode: rootId, preFocus: rootId }
+      );
+
+      for (let i = inLeft; i <= inRight; i++) {
+        emit(
+          "compare",
+          "compare",
+          `比较 inorder[${i}] = ${inorder[i]} 和根结点 ${rootId}。`,
+          { activeNode: rootId, preFocus: rootId, inFocus: i }
+        );
+
+        if (inorder[i] === rootId) {
+          rootIndex = i;
+
+          emit(
+            "found",
+            "found",
+            `找到根结点 ${rootId}：它在中序下标 ${rootIndex}。左侧是左子树，右侧是右子树。`,
+            { activeNode: rootId, preFocus: rootId, inFocus: i }
+          );
+
+          emit(
+            "break",
+            "break",
+            "已经找到根结点的位置，结束查找循环。",
+            { activeNode: rootId, preFocus: rootId, inFocus: i }
+          );
+
+          break;
+        }
+      }
+
+      emit(
+        "validate",
+        "invalid",
+        "检查是否找到了根结点在中序序列中的位置。",
+        { activeNode: rootId, preFocus: rootId }
+      );
+
+      // 模拟 malloc：将结点显示在固定位置。
+      created.add(rootId);
+
+      emit(
+        "allocate",
+        "allocate",
+        `创建结点 ${rootId}（数据 ${data[rootId]}）。它出现在树中的固定位置。`,
+        { activeNode: rootId, preFocus: rootId }
+      );
+
+      emit(
+        "initialize-id",
+        "initialize",
+        `设置新结点的编号为 ${rootId}。`,
+        { activeNode: rootId, preFocus: rootId }
+      );
+
+      emit(
+        "initialize-data",
+        "data",
+        `根据编号设置数据：data[${rootId}] = '${data[rootId]}'。`,
+        { activeNode: rootId, preFocus: rootId }
+      );
+
+      emit(
+        "initialize-children",
+        "nullChildren",
+        "新结点的 left 和 right 指针先设为 NULL。",
+        { activeNode: rootId, preFocus: rootId }
+      );
+
+      // 中序根位置左边的结点数量，就是左子树结点数量。
+      const leftCount = rootIndex - inLeft;
+
+      emit(
+        "count",
+        "count",
+        `计算左子树结点数：${rootIndex} - ${inLeft} = ${leftCount}。`,
+        { activeNode: rootId, preFocus: rootId, inFocus: rootIndex }
+      );
+
+      // 递归构建左子树。
+      emit(
+        "left-call",
+        "leftCall",
+        `开始构建左子树：前序 [${preLeft + 1}, ${preLeft + leftCount}]，中序 [${inLeft}, ${rootIndex - 1}]。`,
+        { activeNode: rootId, preFocus: rootId }
+      );
+
+      const leftChild = buildDemoTree(
+        preLeft + 1,
+        preLeft + leftCount,
+        inLeft,
+        rootIndex - 1
+      );
+
+      // 左子树递归返回后，建立父结点到左孩子的连线。
+      if (leftChild !== null) {
+        edges.push({ from: rootId, to: leftChild });
+      }
+
+      emit(
+        "left-return",
+        "leftCall",
+        leftChild === null
+          ? `左子树为空，结点 ${rootId} 的 left 保持为 NULL。`
+          : `左子树返回结点 ${leftChild}，将它连接为结点 ${rootId} 的左孩子。`,
+        { activeNode: rootId }
+      );
+
+      // 递归构建右子树。
+      emit(
+        "right-call",
+        "rightCall",
+        `开始构建右子树：前序 [${preLeft + leftCount + 1}, ${preRight}]，中序 [${rootIndex + 1}, ${inRight}]。`,
+        { activeNode: rootId }
+      );
+
+      const rightChild = buildDemoTree(
+        preLeft + leftCount + 1,
+        preRight,
+        rootIndex + 1,
+        inRight
+      );
+
+      // 右子树递归返回后，建立父结点到右孩子的连线。
+      if (rightChild !== null) {
+        edges.push({ from: rootId, to: rightChild });
+      }
+
+      emit(
+        "right-return",
+        "rightCall",
+        rightChild === null
+          ? `右子树为空，结点 ${rootId} 的 right 保持为 NULL。`
+          : `右子树返回结点 ${rightChild}，将它连接为结点 ${rootId} 的右孩子。`,
+        { activeNode: rootId }
+      );
+
+      emit(
+        "return",
+        "return",
+        `结点 ${rootId} 的左右子树处理完成，返回根结点 ${rootId}。`,
+        { activeNode: rootId }
+      );
+
+      callFrames.pop();
+      return rootId;
+    }
+
+    // 初始画面。
+    steps.push({
+      kind: "initial",
+      line: null,
+      message: "点击“下一步”开始。前序确定根，中序确定左右子树范围。",
+      created: [],
+      edges: [],
+      activeNode: null,
+      preFocus: null,
+      inFocus: null
+    });
+
+    // 模拟 main 函数调用 buildTree。
+    buildDemoTree(0, preorder.length - 1, 0, inorder.length - 1);
+
+    emit(
+      "done",
+      "end",
+      "二叉树构建完成。可以点击“重置”重新演示。"
+    );
+
+    // 设置进度条范围。
+    progressSlider.max = String(steps.length - 1);
+
+    // 更新画面。只改变显示状态，不改变 SVG 圆圈的位置。
+    function renderStep(index) {
+      currentStep = Math.max(0, Math.min(index, steps.length - 1));
+      const step = steps[currentStep];
+
+      // 显示已经创建的结点，并高亮当前结点。
+      nodeElements.forEach((element, id) => {
+        element.setAttribute(
+          "visibility",
+          step.created.includes(id) ? "visible" : "hidden"
+        );
+        element.classList.toggle("active-node", step.activeNode === id);
+      });
+
+      // 显示已经建立的父子连线。
+      const visibleEdges = new Set(
+        step.edges.map(edge => `${edge.from}-${edge.to}`)
+      );
+
+      edgeElements.forEach((element, key) => {
+        element.setAttribute(
+          "visibility",
+          visibleEdges.has(key) ? "visible" : "hidden"
+        );
+      });
+
+      // 高亮当前前序根候选卡片。
+      document.querySelectorAll(".pre-card").forEach(card => {
+        card.classList.toggle(
+          "pre-focus",
+          Number(card.dataset.id) === step.preFocus
+        );
+      });
+
+      // 高亮当前正在检查的中序卡片。
+      document.querySelectorAll(".in-card").forEach(card => {
+        card.classList.toggle(
+          "in-focus",
+          Number(card.dataset.index) === step.inFocus
+        );
+      });
+
+      // 高亮右侧当前执行的代码行。
+      document.querySelectorAll(".code-line").forEach(row => {
+        row.classList.toggle("active", row.dataset.key === step.line);
+      });
+
+      document.getElementById("message").textContent = step.message;
+      document.getElementById("progress").textContent =
+        `步骤 ${currentStep} / ${steps.length - 1}`;
+      progressSlider.value = String(currentStep);
+
+      document.getElementById("prevBtn").disabled = currentStep === 0;
+      document.getElementById("nextBtn").disabled =
+        currentStep === steps.length - 1;
+    }
+
+    function stopPlayback() {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+      document.getElementById("playBtn").textContent = "自动播放";
+    }
+
+    function startPlayback() {
+      if (timer !== null) {
+        clearInterval(timer);
+      }
+
+      document.getElementById("playBtn").textContent = "暂停播放";
+
+      timer = setInterval(() => {
+        if (currentStep >= steps.length - 1) {
+          stopPlayback();
+          return;
+        }
+        renderStep(currentStep + 1);
+      }, 850 / Number(speedRange.value));
+    }
+
+    // 拖动进度条时暂停播放，并跳转到对应步骤。
+    progressSlider.addEventListener("input", () => {
+      stopPlayback();
+      renderStep(Number(progressSlider.value));
+    });
+
+    // 调整播放速度时立即更新显示；播放中则按新速度继续。
+    speedRange.addEventListener("input", () => {
+      speedValue.textContent = `${Number(speedRange.value).toFixed(2)}×`;
+
+      if (timer !== null) {
+        startPlayback();
+      }
+    });
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      stopPlayback();
+      renderStep(currentStep + 1);
+    });
+
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      stopPlayback();
+      renderStep(currentStep - 1);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      stopPlayback();
+      renderStep(0);
+    });
+
+    document.getElementById("playBtn").addEventListener("click", () => {
+      if (timer !== null) {
+        stopPlayback();
+        return;
+      }
+
+      if (currentStep >= steps.length - 1) {
+        renderStep(0);
+      }
+
+      startPlayback();
+    });
+
+    // 显示初始画面。
+    renderStep(0);
+  </script>
+</body>
+</html>

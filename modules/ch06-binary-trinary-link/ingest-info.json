@@ -1,0 +1,11 @@
+{
+  "slug": "ch06-binary-trinary-link",
+  "demos": [
+    "二叉链表与三叉链表展示.html"
+  ],
+  "pptx": "二叉树的链式存储：二叉链表与三叉链表.pptx",
+  "codes": [
+    "三叉链表.c",
+    "二叉链表.c"
+  ]
+}
