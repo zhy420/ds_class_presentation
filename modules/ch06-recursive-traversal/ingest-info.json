@@ -1,0 +1,10 @@
+{
+  "slug": "ch06-recursive-traversal",
+  "demos": [
+    "website/index.html"
+  ],
+  "pptx": "二叉树前中后序遍历讲解.pptx",
+  "codes": [
+    "binary_tree_traversal.c"
+  ]
+}

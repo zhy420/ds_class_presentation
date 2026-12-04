@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="二叉树前序、中序、后序遍历的交互式学习演示">
+  <title>二叉树遍历实验室</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <nav class="nav" aria-label="主导航">
+      <a class="brand" href="#top">TREE.LAB</a>
+      <div class="nav-links">
+        <a href="#demo">交互演示</a>
+        <a href="#principle">递归原理</a>
+        <a href="#code">C 语言代码</a>
+      </div>
+    </nav>
+    <div class="hero-content" id="top">
+      <p class="eyebrow">数据结构 · 递归入门</p>
+      <h1>看见每一次<br><span>访问节点</span></h1>
+      <p class="hero-copy">同一棵树，只改变“根节点何时被访问”，就得到前序、中序和后序三种遍历。</p>
+      <a class="primary-action" href="#demo">开始逐步演示</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="concept" aria-labelledby="concept-title">
+      <div>
+        <p class="section-index">01 / 一句话理解</p>
+        <h2 id="concept-title">“序”说的是根节点的位置</h2>
+      </div>
+      <div class="formula-list">
+        <p><strong>前序</strong><span>根在前：根 → 左 → 右</span></p>
+        <p><strong>中序</strong><span>根在中：左 → 根 → 右</span></p>
+        <p><strong>后序</strong><span>根在后：左 → 右 → 根</span></p>
+      </div>
+    </section>
+
+    <section class="demo-section" id="demo" aria-labelledby="demo-title">
+      <div class="section-heading">
+        <p class="section-index">02 / 交互演示</p>
+        <h2 id="demo-title">选一种遍历，然后一步一步走</h2>
+        <p>橙色表示当前访问节点，青色表示已经访问。连线与节点位置保持不变，变化的只有访问顺序。</p>
+      </div>
+
+      <div class="demo-controls" role="group" aria-label="遍历方式">
+        <button class="mode-button active" data-mode="preorder">前序 <small>根·左·右</small></button>
+        <button class="mode-button" data-mode="inorder">中序 <small>左·根·右</small></button>
+        <button class="mode-button" data-mode="postorder">后序 <small>左·右·根</small></button>
+      </div>
+
+      <div class="demo-stage">
+        <div class="tree-panel">
+          <svg class="tree" viewBox="0 0 760 430" role="img" aria-labelledby="tree-title tree-desc">
+            <title id="tree-title">示例二叉树</title>
+            <desc id="tree-desc">根节点 A，第二层为 B 和 C，第三层为 D、E、F、G。</desc>
+            <g class="edges">
+              <line x1="380" y1="70" x2="210" y2="190" />
+              <line x1="380" y1="70" x2="550" y2="190" />
+              <line x1="210" y1="190" x2="105" y2="335" />
+              <line x1="210" y1="190" x2="315" y2="335" />
+              <line x1="550" y1="190" x2="445" y2="335" />
+              <line x1="550" y1="190" x2="655" y2="335" />
+            </g>
+            <g class="nodes">
+              <g class="node" data-node="A" transform="translate(380 70)"><circle r="38"/><text>A</text></g>
+              <g class="node" data-node="B" transform="translate(210 190)"><circle r="38"/><text>B</text></g>
+              <g class="node" data-node="C" transform="translate(550 190)"><circle r="38"/><text>C</text></g>
+              <g class="node" data-node="D" transform="translate(105 335)"><circle r="38"/><text>D</text></g>
+              <g class="node" data-node="E" transform="translate(315 335)"><circle r="38"/><text>E</text></g>
+              <g class="node" data-node="F" transform="translate(445 335)"><circle r="38"/><text>F</text></g>
+              <g class="node" data-node="G" transform="translate(655 335)"><circle r="38"/><text>G</text></g>
+            </g>
+          </svg>
+        </div>
+
+        <aside class="step-panel" aria-live="polite">
+          <p class="status-label">当前规则</p>
+          <h3 id="rule-title">前序：根 → 左 → 右</h3>
+          <p id="step-explanation">点击“下一步”，从根节点 A 开始。</p>
+
+          <div class="sequence-wrap">
+            <span>输出序列</span>
+            <div id="sequence" class="sequence" aria-label="当前输出序列">
+              <i>等待开始</i>
+            </div>
+          </div>
+
+          <div class="step-actions">
+            <button id="prev-button" class="secondary-action">上一步</button>
+            <button id="next-button" class="primary-button">下一步</button>
+            <button id="auto-button" class="ghost-action">自动播放</button>
+            <button id="reset-button" class="ghost-action">重置</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="principle" id="principle" aria-labelledby="principle-title">
+      <div class="section-heading light">
+        <p class="section-index">03 / 递归原理</p>
+        <h2 id="principle-title">每棵子树都做同一件事</h2>
+        <p>递归函数先处理“当前根”，再把左子树和右子树当成更小的二叉树。空指针是递归停止的条件。</p>
+      </div>
+      <div class="recursion-flow">
+        <article>
+          <span>1</span>
+          <h3>判断是否为空</h3>
+          <p>root == NULL 时直接返回，防止无限递归。</p>
+        </article>
+        <article>
+          <span>2</span>
+          <h3>安排根的位置</h3>
+          <p>printf 写在两次递归调用之前、之间或之后。</p>
+        </article>
+        <article>
+          <span>3</span>
+          <h3>缩小问题</h3>
+          <p>分别遍历左子树和右子树，直到遇到空结点。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="code-section" id="code" aria-labelledby="code-title">
+      <div class="section-heading">
+        <p class="section-index">04 / C 语言核心代码</p>
+        <h2 id="code-title">三段函数，差别只在访问根的时机</h2>
+      </div>
+      <div class="code-tabs" role="tablist" aria-label="遍历代码">
+        <button class="code-tab active" data-code="pre" role="tab">前序</button>
+        <button class="code-tab" data-code="in" role="tab">中序</button>
+        <button class="code-tab" data-code="post" role="tab">后序</button>
+      </div>
+      <pre class="code-block"><code id="code-content"></code></pre>
+      <p class="code-note">观察练习：只移动 <code>printf</code> 这一行，就能切换遍历方式。</p>
+    </section>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+      <p class="section-index">05 / 自测</p>
+      <h2 id="quiz-title">如果根节点最后输出，属于哪种遍历？</h2>
+      <div class="quiz-options">
+        <button data-answer="wrong">前序遍历</button>
+        <button data-answer="wrong">中序遍历</button>
+        <button data-answer="right">后序遍历</button>
+      </div>
+      <p id="quiz-feedback" aria-live="polite">选择一个答案。</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>二叉树遍历实验室 · 示例输出：前序 ABDECFG / 中序 DBEAFCG / 后序 DEBFGCA</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
