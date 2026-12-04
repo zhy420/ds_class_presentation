@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>稀疏矩阵转置 · 字符串知识图谱</title>
+<style>
+*{box-sizing:border-box;font-family:"Consolas","Microsoft Yahei",monospace;}
+body{padding:16px;background:#f4f7fa;max-width:1480px;margin:0 auto;}
+h1{text-align:center;color:#2c3e50;font-size:21px;margin:6px 0 14px;}
+
+/* ===== 顶部导航 ===== */
+.topnav{display:flex;gap:10px;justify-content:center;margin:0 0 16px;}
+.nav-btn{padding:9px 22px;font-size:14px;border:none;border-radius:20px;background:#dfe6ee;color:#556;cursor:pointer;transition:all .2s;}
+.nav-btn.active{background:#2374d1;color:#fff;box-shadow:0 2px 8px #2374d155;}
+
+.page{display:none;}
+.page.active{display:block;}
+
+/* ===== 原稀疏矩阵页面样式 ===== */
+.wrapper{display:grid;grid-template-columns: 1fr 1.4fr;gap:18px;}
+.panel{background:#fff;padding:14px;border-radius:8px;box-shadow:0 1px 6px #0002;}
+.code-view{background:#1e1e1e;color:#d4d4d4;padding:10px;overflow:auto;max-height:520px;font-size:12px;line-height:1.42;}
+.code-line{padding:1px 6px;white-space:pre;}
+.code-line.active{background:#264f78;color:#ffffff;}
+.ctrl{margin:10px 0;}
+button{padding:7px 13px;margin:0 4px;font-size:13px;border:none;border-radius:5px;background:#2374d1;color:#fff;cursor:pointer;}
+button:disabled{background:#aaa;cursor:not-allowed;}
+.slide{display:inline-block;margin-left:10px;}
+.info{padding:8px 10px;background:#eaf4ff;border-radius:6px;margin:8px 0;font-size:14px;}
+.info span{font-weight:bold;color:#c0392b;}
+table{border-collapse:collapse;margin:6px 0;font-size:13px;}
+td,th{border:1px solid #aaa;padding:5px 8px;text-align:center;min-width:38px;transition:background 0.3s;}
+td.modified{background:#ffef60;animation:flash 0.4s ease-in-out;}
+@keyframes flash{0%{background:#ffdd00;}100%{background:#ffef60;}}
+.title{font-weight:bold;margin-top:12px;margin-bottom:4px;}
+#log{height:135px;overflow:auto;background:#111;color:#8ee98e;padding:8px;font-size:12px;white-space:pre;}
+
+/* ===== 字符串知识图谱：横向树状 ===== */
+#page2{background:#fff;border-radius:10px;padding:20px;box-shadow:0 1px 6px #0002;}
+#page2 h2{text-align:center;color:#2c3e50;margin:0 0 4px;font-size:20px;}
+#page2 .sub{text-align:center;color:#889;font-size:12px;margin-bottom:18px;}
+
+.tree-scroll{overflow:auto;padding:30px 20px;min-height:600px;}
+.tree-inner{display:flex;align-items:center;min-width:1500px;}
+
+/* 根节点 */
+.root-node{
+  flex:0 0 auto;
+  background:linear-gradient(135deg,#2c3e50,#34495e);
+  color:#fff;font-weight:bold;font-size:18px;
+  padding:22px 20px;border-radius:12px;
+  text-align:center;line-height:1.5;
+  box-shadow:0 4px 14px #2c3e5055;
+  position:relative;z-index:2;
+}
+.root-node small{display:block;font-weight:normal;font-size:11px;opacity:.8;margin-top:4px;}
+
+/* 横向树：ul/li */
+.ul-tree{display:flex;align-items:center;list-style:none;margin:0;padding:0 0 0 0;}
+.li-tree{display:flex;align-items:center;position:relative;padding:6px 0;}
+
+/* 节点卡片通用 */
+.node{
+  border-radius:8px;padding:7px 12px;font-size:12px;line-height:1.4;
+  white-space:nowrap;box-shadow:0 1px 3px #0002;position:relative;z-index:1;
+}
+
+/* L1 主分支 */
+.l1{font-weight:bold;font-size:14px;color:#fff;min-width:108px;text-align:center;}
+.l1.c1{background:#16a085;}
+.l1.c2{background:#e67e22;}
+.l1.c3{background:#8e44ad;}
+.l1.c4{background:#c0392b;}
+
+/* L2 子主题 */
+.l2{font-weight:bold;background:#eef3f8;border:1px solid #cfdcec;}
+.l2.c1{border-left:4px solid #16a085;}
+.l2.c2{border-left:4px solid #e67e22;}
+.l2.c3{border-left:4px solid #8e44ad;}
+.l2.c4{border-left:4px solid #c0392b;}
+
+/* L3 叶子细节 */
+.l3{background:#fafbfc;color:#445;font-size:11.5px;}
+.l3 code{background:#eef;padding:0 4px;border-radius:3px;color:#c0392b;font-size:11px;}
+
+/* 连接线 */
+/* 从父节点右边出发的水平线 */
+.li-tree > .node-wrap{display:flex;align-items:center;}
+.node-wrap{display:flex;align-items:center;}
+.hline{width:16px;height:0;border-top:2px solid #b8c4d4;flex:0 0 auto;}
+
+/* 垂直总线：同一父节点下多个子节点之间 */
+.vgroup{display:flex;flex-direction:column;justify-content:center;position:relative;}
+.vgroup::before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:2px;background:#b8c4d4;}
+.vitem{display:flex;align-items:center;position:relative;padding:5px 0;}
+.vitem::before{content:'';position:absolute;left:0;width:14px;height:2px;background:#b8c4d4;}
+/* 每组第一个/最后一个，竖线只连到中间 */
+.vgroup > .vitem:first-child::after,
+.vgroup > .vitem:last-child::after{
+  content:'';position:absolute;left:0;width:2px;background:#b8c4d4;
+}
+.vgroup > .vitem:first-child::after{top:50%;bottom:0;height:50%;}
+.vgroup > .vitem:last-child::after{top:0;bottom:50%;height:50%;}
+.vgroup > .vitem:only-child::after{display:none;}
+
+.legend{display:flex;gap:16px;justify-content:center;margin-top:14px;flex-wrap:wrap;font-size:12px;color:#556;}
+.legend span{display:inline-flex;align-items:center;gap:5px;}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block;}
+
+/* 块链 LinkString 结点链示意图 */
+.chain{display:inline-flex;align-items:center;white-space:nowrap;}
+.bnode{display:inline-flex;border:2px solid #c0392b;border-radius:4px;overflow:hidden;background:#fff;}
+.bcell{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-right:1px solid #e8b8b0;font-size:13px;font-weight:bold;}
+.bcell:last-child{border-right:none;}
+.bcell.ptr{
+  background:repeating-linear-gradient(45deg,#f3d9d5,#f3d9d5 3px,#e8b8b0 3px,#e8b8b0 6px);
+  position:relative;
+}
+.bcell.ptr::after{content:'↦';position:absolute;font-size:11px;color:#c0392b;font-weight:bold;}
+.barrow{display:inline-block;margin:0 6px;color:#c0392b;font-weight:bold;font-size:16px;}
+.bend{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:2px dashed #999;border-radius:4px;color:#666;font-weight:bold;font-size:14px;background:#fafafa;}
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <button class="nav-btn active" data-page="page1">稀疏矩阵转置演示</button>
+  <button class="nav-btn" data-page="page2">字符串知识图谱（树状）</button>
+</nav>
+
+<!-- ================= 第 1 页：稀疏矩阵转置 ================= -->
+<div id="page1" class="page active">
+<h1>稀疏矩阵快速转置 — 完整C源码逐行动态演示（含main函数）</h1>
+<div class="wrapper">
+    <!--左侧完整C代码-->
+    <div class="panel">
+        <h3>完整C源码（高亮=下一条待执行语句）</h3>
+        <div class="code-view" id="codePanel"></div>
+    </div>
+
+    <!--右侧状态区-->
+    <div class="panel">
+        <div class="ctrl">
+            <button id="btnReset">重置程序</button>
+            <button id="btnStep">单步执行(一行C代码)</button>
+            <button id="btnAuto">自动逐行运行</button>
+            <div class="slide">速度 <input type="range" id="speedSlider" min="220" max="1500" value="650"></div>
+        </div>
+        <div class="info">
+            当前行:<span id="curLine">-</span>｜
+            i=<span id="v_i">-</span> j=<span id="v_j">-</span> n=<span id="v_n">-</span> swap=<span id="v_swap">-</span>
+        </div>
+
+        <div class="title">temp[8] 辅助数组</div>
+        <div id="dom_temp"></div>
+
+        <div class="title">start[8] 输入三元组</div>
+        <div id="dom_start"></div>
+
+        <div class="title">end[8] 输出三元组</div>
+        <div id="dom_end"></div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+                <div class="title">arr[6][7] 原始矩阵</div>
+                <div id="dom_arr"></div>
+            </div>
+            <div>
+                <div class="title">brr[7][6] 转置矩阵</div>
+                <div id="dom_brr"></div>
+            </div>
+        </div>
+
+        <div class="title">运行日志</div>
+        <div id="log"></div>
+    </div>
+</div>
+</div>
+
+<!-- ================= 第 2 页：字符串知识图谱 ================= -->
+<div id="page2" class="page">
+  <h2>字符串 String · 知识图谱</h2>
+  <div class="sub">第 4 章 数组、串和广义表 ｜ 参考：严蔚敏《数据结构（C 语言版）》4.4</div>
+
+  <div class="tree-scroll">
+    <div class="tree-inner">
+
+      <!-- 根节点 -->
+      <div class="root-node">字符串 String<small>它是什么 · 怎么存 · 怎么用</small></div>
+
+      <!-- 从根向右的总线 -->
+      <div class="vgroup" style="margin-left:0;">
+
+        <!-- ===== L1-1 串是什么 ===== -->
+        <div class="vitem">
+          <div class="node l1 c1">① 串是什么</div>
+          <div class="hline"></div>
+          <div class="vgroup">
+            <div class="vitem">
+              <div class="node l2 c1">形式化定义</div>
+              <div class="hline"></div>
+              <div class="node l3"><code>S="a₀a₁…aₙ₋₁"</code>，n≥0</div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c1">核心术语</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3">串值：引号内字符本身</div></div>
+                <div class="vitem"><div class="node l3">长度 n：字符个数，不含引号</div></div>
+                <div class="vitem"><div class="node l3">空串 <code>""</code>：长度 0</div></div>
+                <div class="vitem"><div class="node l3">空白串 <code>" "</code>：内容空格，≠0</div></div>
+                <div class="vitem"><div class="node l3">子串：任意连续字符组成</div></div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c1">示例</div>
+              <div class="hline"></div>
+              <div class="node l3">S="maintenance"，P="ten"，P 是子串，位置=4</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== L1-2 C语言怎么存 ===== -->
+        <div class="vitem">
+          <div class="node l1 c2">② C 语言存储</div>
+          <div class="hline"></div>
+          <div class="vgroup">
+            <div class="vitem">
+              <div class="node l2 c2">本质</div>
+              <div class="hline"></div>
+              <div class="node l3">字符数组 + 结束符 <code>'\0'</code></div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c2">三个关键结论</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3">n 个字符 → 数组至少 n+1 格</div></div>
+                <div class="vitem"><div class="node l3">strlen 数到 '\0' 之前，不含它</div></div>
+                <div class="vitem"><div class="node l3">漏写 '\0' → 读到垃圾数据</div></div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c2">初始化</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3">字符串常量自动补 '\0'</div></div>
+                <div class="vitem"><div class="node l3">数组开小 → '\0' 越界写别人内存</div></div>
+                <div class="vitem"><div class="node l3">推荐 <code>char s[]="Hello!"</code> 让编译器数</div></div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c2">赋值要点</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3">花括号 <code>{'H','e',...}</code> 漏 '\0' 不是串</div></div>
+                <div class="vitem"><div class="node l3">数组名是常量地址，不能整体赋值</div></div>
+                <div class="vitem"><div class="node l3">指针 <code>char *s; s="..."</code> 可以</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== L1-3 基本操作 ===== -->
+        <div class="vitem">
+          <div class="node l1 c3">③ 基本操作</div>
+          <div class="hline"></div>
+          <div class="vgroup">
+            <div class="vitem">
+              <div class="node l2 c3">复制 / 连接</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3"><code>strcpy(s1,s2)</code> 完整覆盖复制</div></div>
+                <div class="vitem"><div class="node l3"><code>strncpy(s1,s2,n)</code> 前 n 个补 '\0'</div></div>
+                <div class="vitem"><div class="node l3"><code>strcat(s1,s2)</code> 接到末尾</div></div>
+                <div class="vitem"><div class="node l3"><code>strncat(s1,s2,n)</code> 前 n 个自动补 '\0'</div></div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c3">查找 / 比较</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3"><code>_strdup(s1)</code> 堆上新分配副本</div></div>
+                <div class="vitem"><div class="node l3"><code>strchr(s1,ch)</code> 首次出现地址</div></div>
+                <div class="vitem"><div class="node l3"><code>strrchr(s1,ch)</code> 末次（从右）</div></div>
+                <div class="vitem"><div class="node l3"><code>strcspn(s1,ch)</code> 返回下标，找不到=串长</div></div>
+                <div class="vitem"><div class="node l3"><code>strpbrk(s1,s2)</code> 任一共现字符</div></div>
+                <div class="vitem"><div class="node l3"><code>strstr(s1,s2)</code> 子串完全匹配</div></div>
+                <div class="vitem"><div class="node l3"><code>strlen(s1)</code> 实际长度</div></div>
+                <div class="vitem"><div class="node l3"><code>strcmp(s1,s2)</code> 比 ASCII：&lt;0/=0/&gt;0</div></div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c3">取子串 SubStr(S,start,k)</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3">校验 start∈[1,n]，k≥1</div></div>
+                <div class="vitem"><div class="node l3">下标换算 j = start − 1</div></div>
+                <div class="vitem"><div class="node l3">边界截短 k，循环复制补 '\0'</div></div>
+                <div class="vitem"><div class="node l3">时间复杂度 O(k)</div></div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c3">串插入 InsertStr(A,start,B)</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3">校验 start∈[0,A.n]</div></div>
+                <div class="vitem"><div class="node l3">超容量先 malloc 新数组扩容</div></div>
+                <div class="vitem"><div class="node l3">必须<b>从后往前</b>后移 B.n 位腾位</div></div>
+                <div class="vitem"><div class="node l3">复制 B，O(A.n + B.n)</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== L1-4 三种存储表示 ===== -->
+        <div class="vitem">
+          <div class="node l1 c4">④ 存储表示</div>
+          <div class="hline"></div>
+          <div class="vgroup">
+            <div class="vitem">
+              <div class="node l2 c4">定长顺序 SeqString</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3">编译期定死数组，n + ch[0…maxSize]</div></div>
+                <div class="vitem"><div class="node l3">优：O(1) 随机访问、存储密度高</div></div>
+                <div class="vitem"><div class="node l3">缺：运行时不可扩展、增删批量平移</div></div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c4">堆分配 HString</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3"><code>char *ch</code> 指向堆上动态数组</div></div>
+                <div class="vitem"><div class="node l3">扩容：malloc 新 → 拷贝 → free 旧</div></div>
+                <div class="vitem"><div class="node l3">容量运行时定、可按需增长</div></div>
+                <div class="vitem"><div class="node l3">代价：多一次指针间接、扩容 O(n) 拷贝</div></div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c4">块链 LinkString</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem">
+                  <div class="node l3" style="padding:10px 12px;">
+                    <div style="font-weight:bold;margin-bottom:6px;color:#c0392b;">结点大小 = 4（每结点 4 字符 + 指针域）</div>
+                    <span class="chain">
+                      <span class="bnode">
+                        <span class="bcell">D</span><span class="bcell">A</span><span class="bcell">T</span><span class="bcell">A</span><span class="bcell ptr" title="指针域"></span>
+                      </span>
+                      <span class="barrow">→</span>
+                      <span class="bnode">
+                        <span class="bcell">S</span><span class="bcell">T</span><span class="bcell">R</span><span class="bcell">U</span><span class="bcell ptr" title="指针域"></span>
+                      </span>
+                      <span class="barrow">→</span>
+                      <span class="bnode">
+                        <span class="bcell">R</span><span class="bcell">E</span><span class="bcell">S</span><span class="bcell" style="background:#fff8d6;">#</span><span class="bcell ptr" title="指针域"></span>
+                      </span>
+                      <span class="barrow">→</span><span class="bend">∧</span>
+                    </span>
+                    <div style="margin-top:6px;color:#667;font-size:11px;">存储密度高、指针开销小；块内平移，最后一块用 '#' 填充</div>
+                  </div>
+                </div>
+                <div class="vitem">
+                  <div class="node l3" style="padding:10px 12px;">
+                    <div style="font-weight:bold;margin-bottom:6px;color:#c0392b;">结点大小 = 1（每结点 1 字符 + 指针域）</div>
+                    <span class="chain">
+                      <span class="bnode">
+                        <span class="bcell">D</span><span class="bcell ptr" title="指针域"></span>
+                      </span>
+                      <span class="barrow">→</span>
+                      <span class="bnode">
+                        <span class="bcell">A</span><span class="bcell ptr" title="指针域"></span>
+                      </span>
+                      <span class="barrow">→</span>
+                      <span class="bnode">
+                        <span class="bcell">T</span><span class="bcell ptr" title="指针域"></span>
+                      </span>
+                      <span class="barrow">→</span>
+                      <span class="bnode">
+                        <span class="bcell">A</span><span class="bcell ptr" title="指针域"></span>
+                      </span>
+                      <span class="barrow">→</span>…<span class="barrow">→</span><span class="bend">∧</span>
+                    </span>
+                    <div style="margin-top:6px;color:#667;font-size:11px;">增删像链表一样方便，但每个字符都带一个指针，存储密度低</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="vitem">
+              <div class="node l2 c4">对比选型</div>
+              <div class="hline"></div>
+              <div class="vgroup">
+                <div class="vitem"><div class="node l3">随机访问：O(1) / O(1) / O(n) 顺链找</div></div>
+                <div class="vitem"><div class="node l3">存储密度：高 / 高 / 低（随结点大小）</div></div>
+                <div class="vitem"><div class="node l3">插入删除：平移 / 平移 / 改指针最方便</div></div>
+                <div class="vitem"><div class="node l3">场景：固定小串 / 工程首选 / 频繁增删</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /vgroup -->
+    </div><!-- /tree-inner -->
+  </div><!-- /tree-scroll -->
+
+  <div class="legend">
+    <span><i style="background:#16a085"></i>串是什么</span>
+    <span><i style="background:#e67e22"></i>C 语言存储</span>
+    <span><i style="background:#8e44ad"></i>基本操作</span>
+    <span><i style="background:#c0392b"></i>三种存储表示</span>
+    <span style="color:#889">｜ 提示：图很宽，可左右拖动滚动查看</span>
+  </div>
+</div>
+
+<script>
+// ===== 页面切换 =====
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById(btn.dataset.page).classList.add('active');
+    window.scrollTo(0,0);
+  };
+});
+
+// ===== 原稀疏矩阵转置逻辑（保持不变） =====
+const fullCSource = [
+{ln:1, txt:"#include <stdio.h>               // 引入标准输入输出库（printf要用）"},
+{ln:2, txt:"typedef struct Triple{           // 三元组结构体：用 (行,列,值) 表示一个非零元"},
+{ln:3, txt:"    int row;                     //   行号"},
+{ln:4, txt:"    int col;                     //   列号"},
+{ln:5, txt:"    int value;                   //   元素值"},
+{ln:6, txt:"}Triple;                         // 起别名Triple，后面直接用Triple声明变量"},
+{ln:7, txt:"void Transpose(Triple s[],Triple e[],int c){  // 转置函数：s=输入三元组 e=输出三元组 c=非零元个数"},
+{ln:8, txt:"    int temp[8]={0};              // 辅助数组temp，先全清零：①数每列个数 ②算每列起始位置"},
+{ln:9, txt:"    int i=0;                     // 循环变量i（第2大步前缀和用）"},
+{ln:10,txt:"    int j=0;                     // 循环变量j（第1大步数频率用）"},
+{ln:11,txt:"    int n=0;                     // 循环变量n（第3大步搬运用）"},
+{ln:12,txt:"    for(j=0;j<count;j++){        // ===== 第1大步：数每列有几个非零元 ====="},
+{ln:13,txt:"        temp[start[j].col+1]++;   //   这个元素在第col列，该列计数+1（+1让temp[0]留作哨兵）"},
+{ln:14,txt:"    }                             //   跑完：temp[k] = 第k-1列的非零元个数"},
+{ln:15,txt:"    for(i=1;i<count;i++){        // ===== 第2大步：前缀和（累加）====="},
+{ln:16,txt:"        temp[i]+=temp[i-1];      //   累加出每列在end数组中的起始下标"},
+{ln:17,txt:"    }                             //   跑完：temp[col] = 第col列下一个元素该放end的哪个位置"},
+{ln:18,txt:"    for(n=0;n<count;n++){        // ===== 第3大步：按行顺序搬运+行列互换 ====="},
+{ln:19,txt:"        end[temp[start[n].col]]=start[n];  // ① 把第n个元素复制到end的目标位置"},
+{ln:20,txt:"        int swap=0;              //   临时变量swap，用来交换row和col"},
+{ln:21,txt:"        swap=end[temp[start[n].col]].col;  // ②a 先把col存起来"},
+{ln:22,txt:"        end[temp[start[n].col]].col=end[temp[start[n].col]].row; // ②b col←row"},
+{ln:23,txt:"        end[temp[start[n].col]].row=swap;   // ②c row←原来的col，转置完成"},
+{ln:24,txt:"        temp[start[n].col]++;    // ③ 该列指针后移一位，下个同列元素放下一格"},
+{ln:25,txt:"    }"},
+{ln:26,txt:"}                                // 转置函数结束"},
+{ln:27,txt:"int main(void){                 // ===== 主函数 ======"},
+{ln:28,txt:"    int arr[6][7]={0};           // 原始矩阵6行7列，全0初始化"},
+{ln:29,txt:"    arr[0][3]=22;                 // 填入8个非零元素（其他位置都是0）"},
+{ln:30,txt:"    arr[0][6]=15;"},
+{ln:31,txt:"    arr[1][1]=11;"},
+{ln:32,txt:"    arr[1][5]=17;"},
+{ln:33,txt:"    arr[2][3]=-6;"},
+{ln:34,txt:"    arr[3][5]=39;"},
+{ln:35,txt:"    arr[4][0]=91;"},
+{ln:36,txt:"    arr[5][2]=28;"},
+{ln:37,txt:"    int i=0;"},
+{ln:38,txt:"    int j=0;"},
+{ln:39,txt:"    for(i=0;i<6;i++){             // 打印原始矩阵（逐行逐列）"},
+{ln:40,txt:"        for(j=0;j<7;j++){"},
+{ln:41,txt:"            printf(\"%d\",arr[i][j]);"},
+{ln:42,txt:"        }"},
+{ln:43,txt:"    }"},
+{ln:44,txt:"    int count=8;                 // 非零元素共8个"},
+{ln:45,txt:"    Triple start[8];             // 输入三元组数组（按行优先存）"},
+{ln:46,txt:"    Triple end[8];               // 输出三元组数组（转置后）"},
+{ln:47,txt:"    start[0].row=0; start[0].col=3; start[0].value=22;  // 手动给start赋值"},
+{ln:48,txt:"    start[1].row=0; start[1].col=6; start[1].value=15;"},
+{ln:49,txt:"    start[2].row=1; start[2].col=1; start[2].value=11;"},
+{ln:50,txt:"    start[3].row=1; start[3].col=5; start[3].value=17;"},
+{ln:51,txt:"    start[4].row=2; start[4].col=3; start[4].value=-6;"},
+{ln:52,txt:"    start[5].row=3; start[5].col=5; start[5].value=39;"},
+{ln:53,txt:"    start[6].row=4; start[6].col=0; start[6].value=91;"},
+{ln:54,txt:"    start[7].row=5; start[7].col=2; start[7].value=28;"},
+{ln:55,txt:"    Transpose(start,end,count);  // 调用转置函数，结果存在end里"},
+{ln:56,txt:"    int brr[7][6]={0};           // 转置后的矩阵7行6列，全0初始化"},
+{ln:57,txt:"    i=0;"},
+{ln:58,txt:"    for(i=0;i<8;i++){            // 把end三元组还原成矩阵"},
+{ln:59,txt:"        brr[end[i].row][end[i].col]=end[i].value;  // 按(行,列)填值"},
+{ln:60,txt:"    }"},
+{ln:61,txt:"    for(i=0;i<7;i++){             // 打印转置后的矩阵"},
+{ln:62,txt:"        for(j=0;j<6;j++){"},
+{ln:63,txt:"            printf(\"%d\",brr[i][j]);"},
+{ln:64,txt:"        }"},
+{ln:65,txt:"    }"},
+{ln:66,txt:"    i=0;"},
+{ln:67,txt:"    for(i=0;i<count;i++){          // 打印转置后的三元组 (row col value)"},
+{ln:68,txt:"        printf(\"%d %d %d\\n\",end[i].row,end[i].col,end[i].value);"},
+{ln:69,txt:"    }"},
+{ln:70,txt:"    return 0;                     // 程序正常结束"},
+{ln:71,txt:"}"}
+];
+
+const COUNT = 8;
+let mem = null;
+let execQueue = [];
+let execPtr = 0;
+let autoTimer = null;
+let dirty = {temp:-1,startIdx:-1,endIdx:-1,arrR:-1,arrC:-1,brrR:-1,brrC:-1};
+
+function renderCode(activeLine){
+    let html = "";
+    for(let item of fullCSource){
+        let cls = item.ln === activeLine ? "code-line active" : "code-line";
+        // 把 // 后面的注释染成绿色（IDE风格）
+        let txt = item.txt;
+        let ci = txt.indexOf("//");
+        if(ci >= 0){
+            txt = txt.substring(0,ci) + '<span style="color:#6a9955;">' + txt.substring(ci) + '</span>';
+        }
+        html += `<div class="${cls}">${String(item.ln).padStart(2,' ')} ${txt}</div>`;
+    }
+    document.getElementById("codePanel").innerHTML = html;
+}
+
+function buildQueue(){
+    let q=[];
+    q.push({ln:28,run:(m)=>{
+        m.arr = Array(6).fill(0).map(()=>Array(7).fill(0));
+        dirty={temp:-1,startIdx:-1,endIdx:-1,arrR:-1,arrC:-1,brrR:-1,brrC:-1};
+    }});
+    q.push({ln:29,run:(m)=>{m.arr[0][3]=22; dirty.arrR=0;dirty.arrC=3;}});
+    q.push({ln:30,run:(m)=>{m.arr[0][6]=15; dirty.arrR=0;dirty.arrC=6;}});
+    q.push({ln:31,run:(m)=>{m.arr[1][1]=11; dirty.arrR=1;dirty.arrC=1;}});
+    q.push({ln:32,run:(m)=>{m.arr[1][5]=17; dirty.arrR=1;dirty.arrC=5;}});
+    q.push({ln:33,run:(m)=>{m.arr[2][3]=-6; dirty.arrR=2;dirty.arrC=3;}});
+    q.push({ln:34,run:(m)=>{m.arr[3][5]=39; dirty.arrR=3;dirty.arrC=5;}});
+    q.push({ln:35,run:(m)=>{m.arr[4][0]=91; dirty.arrR=4;dirty.arrC=0;}});
+    q.push({ln:36,run:(m)=>{m.arr[5][2]=28; dirty.arrR=5;dirty.arrC=2;}});
+    q.push({ln:37,run:(m)=>{m.i=0;dirty.arrR=-1;dirty.arrC=-1;}});
+    q.push({ln:38,run:(m)=>{m.j=0;}});
+    q.push({ln:39,run:(m)=>{}});
+    q.push({ln:40,run:(m)=>{}});
+    q.push({ln:41,run:(m)=>{}});
+    q.push({ln:44,run:(m)=>{m.count=8;}});
+    q.push({ln:45,run:(m)=>{m.start = Array(COUNT).fill(null).map(()=>({row:0,col:0,value:0}));}});
+    q.push({ln:46,run:(m)=>{m.end = Array(COUNT).fill(null).map(()=>({row:0,col:0,value:0}));}});
+    q.push({ln:47,run:(m)=>{m.start[0]={row:0,col:3,value:22}; dirty.startIdx=0;}});
+    q.push({ln:48,run:(m)=>{m.start[1]={row:0,col:6,value:15}; dirty.startIdx=1;}});
+    q.push({ln:49,run:(m)=>{m.start[2]={row:1,col:1,value:11}; dirty.startIdx=2;}});
+    q.push({ln:50,run:(m)=>{m.start[3]={row:1,col:5,value:17}; dirty.startIdx=3;}});
+    q.push({ln:51,run:(m)=>{m.start[4]={row:2,col:3,value:-6}; dirty.startIdx=4;}});
+    q.push({ln:52,run:(m)=>{m.start[5]={row:3,col:5,value:39}; dirty.startIdx=5;}});
+    q.push({ln:53,run:(m)=>{m.start[6]={row:4,col:0,value:91}; dirty.startIdx=6;}});
+    q.push({ln:54,run:(m)=>{m.start[7]={row:5,col:2,value:28}; dirty.startIdx=7;}});
+    q.push({ln:55,run:(m)=>{dirty.startIdx=-1;}});
+    q.push({ln:8, run:(m)=>{m.temp=[0,0,0,0,0,0,0,0];dirty.temp=-1;}});
+    q.push({ln:9, run:(m)=>{m.i=0;}});
+    q.push({ln:10,run:(m)=>{m.j=0;}});
+    q.push({ln:11,run:(m)=>{m.n=0;}});
+    for(let jit=0;jit<COUNT;jit++){
+        q.push({ln:12,run:(m)=>{}});
+        q.push({ln:13,run:(m)=>{
+            let c = m.start[m.j].col;
+            let idx = c+1;
+            m.temp[idx]++;
+            dirty.temp = idx;
+        }});
+        if(jit+1<COUNT) q.push({ln:12,run:(m)=>{m.j++;dirty.temp=-1;}});
+    }
+    q.push({ln:15,run:(m)=>{m.i=1;}});
+    for(let iit=1;iit<COUNT;iit++){
+        q.push({ln:15,run:(m)=>{}});
+        q.push({ln:16,run:(m)=>{dirty.temp=m.i; m.temp[m.i]+=m.temp[m.i-1];}});
+        if(iit+1<COUNT) q.push({ln:15,run:(m)=>{m.i++;dirty.temp=-1;}});
+    }
+    for(let nit=0;nit<COUNT;nit++){
+        q.push({ln:18,run:(m)=>{}});
+        q.push({ln:19,run:(m)=>{
+            let cv = m.start[m.n].col;
+            let pos = m.temp[cv];
+            m.end[pos] = JSON.parse(JSON.stringify(m.start[m.n]));
+            dirty.endIdx = pos;
+        }});
+        q.push({ln:20,run:(m)=>{m.swap=0;}});
+        q.push({ln:21,run:(m)=>{
+            let cv=m.start[m.n].col; let pos=m.temp[cv];
+            m.swap = m.end[pos].col; dirty.endIdx=pos;
+        }});
+        q.push({ln:22,run:(m)=>{
+            let cv=m.start[m.n].col; let pos=m.temp[cv];
+            m.end[pos].col = m.end[pos].row; dirty.endIdx=pos;
+        }});
+        q.push({ln:23,run:(m)=>{
+            let cv=m.start[m.n].col; let pos=m.temp[cv];
+            m.end[pos].row = m.swap; dirty.endIdx=pos;
+        }});
+        q.push({ln:24,run:(m)=>{
+            let cv=m.start[m.n].col;
+            dirty.temp=cv; m.temp[cv]++;
+        }});
+        if(nit+1<COUNT) q.push({ln:18,run:(m)=>{m.n++;dirty.temp=-1;dirty.endIdx=-1;}});
+    }
+    q.push({ln:56,run:(m)=>{
+        m.brr = Array(7).fill(0).map(()=>Array(6).fill(0));
+        dirty.temp=-1;dirty.endIdx=-1;
+    }});
+    q.push({ln:57,run:(m)=>{m.i=0;}});
+    for(let k=0;k<COUNT;k++){
+        q.push({ln:58,run:(m)=>{}});
+        q.push({ln:59,run:(m)=>{
+            let e = m.end[m.i];
+            m.brr[e.row][e.col]=e.value;
+            dirty.brrR = e.row; dirty.brrC = e.col;
+        }});
+        if(k+1<COUNT) q.push({ln:58,run:(m)=>{m.i++;dirty.brrR=-1;dirty.brrC=-1;}});
+    }
+    q.push({ln:61,run:(m)=>{}});
+    q.push({ln:62,run:(m)=>{}});
+    q.push({ln:63,run:(m)=>{}});
+    q.push({ln:66,run:(m)=>{m.i=0;}});
+    q.push({ln:67,run:(m)=>{}});
+    q.push({ln:68,run:(m)=>{}});
+    q.push({ln:70,run:(m)=>{}});
+    return q;
+}
+
+function reset(){
+    clearInterval(autoTimer);
+    execQueue = buildQueue();
+    execPtr=0;
+    mem={
+        arr:null,brr:null,
+        temp:[0,0,0,0,0,0,0,0],
+        start:[],end:[],
+        i:0,j:0,n:0,swap:0,count:8
+    };
+    dirty = {temp:-1,startIdx:-1,endIdx:-1,arrR:-1,arrC:-1,brrR:-1,brrC:-1};
+    document.getElementById("log").innerText="";
+    renderUI();
+}
+
+function logOut(s){
+    let dom=document.getElementById("log");
+    dom.innerText += s+"\n";
+    dom.scrollTop = dom.scrollHeight;
+}
+
+function step(){
+    if(execPtr >= execQueue.length){
+        logOut("==== 程序全部执行完成 ====");
+        dirty={temp:-1,startIdx:-1,endIdx:-1,arrR:-1,arrC:-1,brrR:-1,brrC:-1};
+        renderUI();
+        return false;
+    }
+    dirty = {temp:-1,startIdx:-1,endIdx:-1,arrR:-1,arrC:-1,brrR:-1,brrC:-1};
+    let item = execQueue[execPtr];
+    item.run(mem);
+    let src = fullCSource.find(x=>x.ln===item.ln);
+    logOut(`[行${item.ln}] ${src.txt}`);
+    execPtr++;
+    renderUI();
+    return execPtr < execQueue.length;
+}
+
+function renderUI(){
+    let activeLn = execPtr < execQueue.length ? execQueue[execPtr].ln : 0;
+    renderCode(activeLn);
+    document.getElementById("curLine").innerText = activeLn||"结束";
+    document.getElementById("v_i").innerText=mem.i;
+    document.getElementById("v_j").innerText=mem.j;
+    document.getElementById("v_n").innerText=mem.n;
+    document.getElementById("v_swap").innerText=mem.swap;
+
+    let tHtml="<table><tr>";
+    for(let k=0;k<8;k++){
+        let cl = dirty.temp===k?"modified":"";
+        tHtml += `<td class="${cl}">temp[${k}]=${mem.temp[k]}</td>`;
+    }
+    tHtml+="</tr></table>";
+    document.getElementById("dom_temp").innerHTML = tHtml;
+
+    let sHtml = `<table><tr><th>下标</th><th>row</th><th>col</th><th>value</th></tr>`;
+    for(let k=0;k<COUNT;k++){
+        let cl = dirty.startIdx===k?"modified":"";
+        sHtml += `<tr class="${cl}"><td>${k}</td><td>${mem.start[k].row}</td><td>${mem.start[k].col}</td><td>${mem.start[k].value}</td></tr>`;
+    }
+    sHtml+="</table>";
+    document.getElementById("dom_start").innerHTML=sHtml;
+
+    let eHtml = `<table><tr><th>下标</th><th>row</th><th>col</th><th>value</th></tr>`;
+    for(let k=0;k<COUNT;k++){
+        let cl = dirty.endIdx===k?"modified":"";
+        eHtml += `<tr class="${cl}"><td>${k}</td><td>${mem.end[k].row}</td><td>${mem.end[k].col}</td><td>${mem.end[k].value}</td></tr>`;
+    }
+    eHtml+="</table>";
+    document.getElementById("dom_end").innerHTML=eHtml;
+
+    renderMat("dom_arr",mem.arr,6,7,dirty.arrR,dirty.arrC);
+    renderMat("dom_brr",mem.brr,7,6,dirty.brrR,dirty.brrC);
+}
+
+function renderMat(domId,mat,R,C,hr,hc){
+    let dom=document.getElementById(domId);
+    let h="<table>";
+    for(let r=0;r<R;r++){
+        h+="<tr>";
+        for(let c=0;c<C;c++){
+            let cl = (r===hr&&c===hc)?"modified":"";
+            h += `<td class="${cl}">${mat[r][c]}</td>`;
+        }
+        h+="</tr>";
+    }
+    h+="</table>";
+    dom.innerHTML = h;
+}
+
+document.getElementById("btnReset").onclick = reset;
+document.getElementById("btnStep").onclick = ()=>step();
+document.getElementById("btnAuto").onclick = function(){
+    if(autoTimer){
+        clearInterval(autoTimer);autoTimer=null;
+        this.innerText="自动逐行运行";
+        return;
+    }
+    let sp = Number(document.getElementById("speedSlider").value);
+    autoTimer = setInterval(()=>{
+        let more = step();
+        if(!more){
+            clearInterval(autoTimer);autoTimer=null;
+            document.getElementById("btnAuto").innerText="自动逐行运行";
+        }
+    },sp);
+    this.innerText="停止";
+};
+
+reset();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "slug": "ch04-string-sparse",
+  "demos": [
+    "sparse.html"
+  ],
+  "pptx": "字符串 - 数据结构课堂讲解_动画版.pptx",
+  "codes": [
+    "HString.c",
+    "稀疏矩阵的转置(1).c"
+  ]
+}
