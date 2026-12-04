@@ -1,0 +1,10 @@
+{
+  "slug": "ch03-expression",
+  "demos": [
+    "表达式转换演示(2).html"
+  ],
+  "pptx": "表达式转换原理讲解.pptx",
+  "codes": [
+    "表达式转换.cpp"
+  ]
+}

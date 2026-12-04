@@ -1,0 +1,10 @@
+{
+  "slug": "ch03-hanoi",
+  "demos": [
+    "汉诺塔递归演示.html"
+  ],
+  "pptx": "汉诺塔规则.pptx",
+  "codes": [
+    "汉诺塔代码.cpp"
+  ]
+}

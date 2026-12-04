@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Q-learning 走迷宫：强化学习动画</title>
+<style>
+:root{
+  --bg:#ffffff; --panel:#f3f4f6; --text:#1f2937; --sub:#6b7280; --line:#d1d5db;
+  --accent:#2E74B5; --good:#2E9E5B; --goal:#D64545; --warn:#D48A00;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#15181d; --panel:#1f2430; --text:#e5e7eb; --sub:#9ca3af; --line:#374151; }
+}
+:root[data-theme="dark"]{ --bg:#15181d; --panel:#1f2430; --text:#e5e7eb; --sub:#9ca3af; --line:#374151; }
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,"Microsoft YaHei",sans-serif;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+.wrap{max-width:920px; margin:0 auto; padding:18px 16px 28px;}
+h1{font-size:20px; margin:4px 0 2px;}
+p.sub{color:var(--sub); font-size:13px; margin:0 0 14px; line-height:1.6;}
+.layout{display:flex; gap:18px; flex-wrap:wrap;}
+.board{flex:1 1 440px; min-width:300px;}
+canvas{width:100%; height:auto; background:var(--panel); border-radius:10px; display:block;}
+.panel{flex:1 1 260px; min-width:240px; background:var(--panel); border-radius:10px; padding:14px 16px;}
+.row{display:flex; align-items:center; gap:10px; margin:9px 0;}
+button{
+  background:var(--accent); color:#fff; border:none; border-radius:7px; padding:9px 16px;
+  font-size:14px; cursor:pointer; font-weight:600;
+}
+button.secondary{background:transparent; color:var(--accent); border:1.5px solid var(--accent);}
+input[type=range]{flex:1;}
+.stat{display:flex; justify-content:space-between; font-size:13.5px; padding:4px 0; border-bottom:1px dashed var(--line);}
+.stat b{color:var(--text);}
+.stat span{color:var(--sub);}
+.legend{font-size:12px; color:var(--sub); line-height:1.8; margin-top:10px;}
+.dot{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle;}
+.formula{font-family:ui-monospace,Consolas,"SFMono-Regular",monospace; font-size:12.5px; white-space:pre-wrap;
+  line-height:1.75; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+  margin-top:8px; color:var(--text);}
+.qinfo{font-size:13px; color:var(--sub); line-height:1.7;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧭 Q-learning 走迷宫：强化学习动画</h1>
+  <p class="sub">8×8 网格，中间有两道带缺口的墙（深灰色），智能体从左上角出发，必须绕路才能到达右下角。格子背景颜色 = 该格学到的最大 Q 值，
+  箭头 = 当前认为最优的动作。多观察几十轮就能看到颜色与箭头从终点开始，沿着绕开障碍的路线向起点逐渐“蔓延”——这就是强化学习在反复试错中把奖励信号传播、巩固成策略的过程。</p>
+  <p class="sub"><b>Q 值的含义：</b>Q(s,a) 表示"在状态 s（某个格子）执行动作 a（上/下/左/右）之后，再一直按当前最优策略走下去，预计还能拿到的折扣累计奖励"。
+  值越大，说明这个动作离"高效到达终点"越近；点击棋盘上任意一格，可以看到该格 4 个动作各自的 Q 值，以及系统最终会选择哪一个。</p>
+  <div class="layout">
+    <div class="board"><canvas id="cv" width="560" height="560"></canvas></div>
+    <div class="panel">
+      <div class="row">
+        <button id="toggle">▶ 开始</button>
+        <button id="step" class="secondary">单步</button>
+        <button id="reset" class="secondary">重置</button>
+      </div>
+      <div class="row"><span style="width:76px;font-size:13px;color:var(--sub)">速度</span><input id="speed" type="range" min="1" max="200" value="20"></div>
+      <div class="stat"><span>当前轮次 Episode</span><b id="ep">0</b></div>
+      <div class="stat"><span>本轮步数</span><b id="st">0</b></div>
+      <div class="stat"><span>探索率 ε</span><b id="eps">0.30</b></div>
+      <div class="stat"><span>上一轮步数</span><b id="last">–</b></div>
+      <div class="stat"><span>历史最短步数</span><b id="best">–</b></div>
+      <div class="stat"><span>理论最短步数（绕开障碍）</span><b id="opt">–</b></div>
+      <div class="legend">
+        <div><span class="dot" style="background:#2E9E5B"></span>起点 (0,0)</div>
+        <div><span class="dot" style="background:#D64545"></span>终点 (7,7)</div>
+        <div><span class="dot" style="background:#2E74B5"></span>智能体当前位置 / 本轮轨迹</div>
+        <div><span class="dot" style="background:#374151"></span>障碍物（不能穿过，撞上视同撞墙）</div>
+        <div>格子背景：浅→深 表示该位置 max Q 值 越低→越高</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:14px;">
+    <div style="font-size:13.5px; color:var(--sub); margin-bottom:8px;">👆 点击棋盘上的格子，查看该状态 4 个动作的 Q 值与最终选择</div>
+    <div id="qcell" style="font-weight:700; margin-bottom:6px;">尚未选择格子（默认显示起点）</div>
+    <table id="qtable" style="width:100%; border-collapse:collapse; font-size:13.5px;"></table>
+  </div>
+  <div class="panel" style="margin-top:14px;">
+    <div style="font-weight:700; margin-bottom:6px;">🔎 刚刚这一步：Q 值是怎么被更新（强化）的</div>
+    <div class="qinfo" id="qinfo">等待第一步更新…点"单步"可以逐步观察，或把速度调慢。</div>
+    <div class="layout" style="margin-top:8px; align-items:flex-start;">
+      <canvas id="qbar" width="300" height="190" style="flex:1 1 260px; min-width:220px; max-width:320px;"></canvas>
+      <div style="flex:2 1 320px; min-width:260px;">
+        <div style="font-size:12.5px; color:var(--sub); margin-bottom:4px;">贝尔曼更新公式（代入这一步的真实数字）：</div>
+        <pre class="formula" id="formula">等待第一步更新…</pre>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const N=8, START={r:0,c:0}, GOAL={r:7,c:7};
+const ACTS=[{dr:-1,dc:0},{dr:1,dc:0},{dr:0,dc:-1},{dr:0,dc:1}]; // up down left right
+const ALPHA=0.15, GAMMA=0.9, EPS_START=0.3, EPS_END=0.03, EPS_DECAY_EP=250;
+let Q=new Float64Array(N*N*4);
+const qi=(r,c,a)=>(r*N+c)*4+a;
+
+// ---- 障碍物：两道带缺口的墙，S 形强制绕路 ----
+const OBST=new Set();
+for(let r=0;r<=5;r++) OBST.add(r+","+2);   // 第2列：第0~5行封死，6、7行留缺口
+for(let r=2;r<=7;r++) OBST.add(r+","+5);   // 第5列：第2~7行封死，0、1行留缺口
+const isObst=(r,c)=>OBST.has(r+","+c);
+
+function bfsOptimal(){
+  const dist=new Array(N*N).fill(-1);
+  const sIdx=START.r*N+START.c;
+  dist[sIdx]=0; const q=[START];
+  while(q.length){
+    const {r,c}=q.shift();
+    if(r===GOAL.r&&c===GOAL.c) return dist[r*N+c];
+    for(const d of ACTS){
+      const nr=r+d.dr, nc=c+d.dc;
+      if(nr<0||nr>=N||nc<0||nc>=N||isObst(nr,nc)) continue;
+      const idx=nr*N+nc;
+      if(dist[idx]===-1){ dist[idx]=dist[r*N+c]+1; q.push({r:nr,c:nc}); }
+    }
+  }
+  return -1;
+}
+const OPTIMAL_LEN=bfsOptimal();
+
+let state={...START}, trail=[{...state}], episode=0, stepN=0, lastLen=null, bestLen=Infinity, running=false;
+let selected={...START};
+let lastUpdate=null;
+const ANAMES=['上','下','左','右'];
+
+function updateQPanel(){
+  const {r,c}=selected;
+  const label=(r===START.r&&c===START.c)?' （起点）':(r===GOAL.r&&c===GOAL.c)?' （终点）':isObst(r,c)?' （障碍物，不可到达）':'';
+  document.getElementById('qcell').textContent=`格子 (${r}, ${c})${label}`;
+  const tbl=document.getElementById('qtable');
+  if(isObst(r,c)){
+    tbl.innerHTML='<tr><td style="padding:6px 0;color:var(--sub)">障碍物格子不可进入，没有 Q 值。</td></tr>';
+    return;
+  }
+  const names=['↑ 上','↓ 下','← 左','→ 右'];
+  let best=0,bv=-Infinity;
+  for(let a=0;a<4;a++){ const v=Q[qi(r,c,a)]; if(v>bv){bv=v;best=a;} }
+  let rows='<tr><th style="text-align:left;padding:4px 0;color:var(--sub);font-weight:600;">动作</th>'
+    +'<th style="text-align:right;padding:4px 0;color:var(--sub);font-weight:600;">Q 值</th><th></th></tr>';
+  for(let a=0;a<4;a++){
+    const v=Q[qi(r,c,a)], isBest=(a===best);
+    rows+=`<tr style="${isBest?'background:rgba(212,138,0,0.15);':''}">`
+      +`<td style="padding:5px 0;">${names[a]}</td>`
+      +`<td style="padding:5px 0;text-align:right;font-variant-numeric:tabular-nums;">${v.toFixed(2)}</td>`
+      +`<td style="padding:5px 0 5px 10px;color:#D48A00;font-weight:700;">${isBest?'← 最终选择':''}</td></tr>`;
+  }
+  tbl.innerHTML=rows;
+}
+
+function reset(full){
+  state={...START}; trail=[{...state}]; stepN=0;
+  if(full){
+    Q=new Float64Array(N*N*4); episode=0; lastLen=null; bestLen=Infinity; lastUpdate=null;
+    document.getElementById('qinfo').textContent='等待第一步更新…点"单步"可以逐步观察，或把速度调慢。';
+    document.getElementById('formula').textContent='等待第一步更新…';
+  }
+  draw();
+}
+
+function epsilon(){ const t=Math.min(episode/EPS_DECAY_EP,1); return EPS_START+(EPS_END-EPS_START)*t; }
+
+function chooseAction(r,c){
+  if(Math.random()<epsilon()) return Math.floor(Math.random()*4);
+  let best=0,bv=-Infinity;
+  for(let a=0;a<4;a++){ const v=Q[qi(r,c,a)]; if(v>bv){bv=v;best=a;} }
+  return best;
+}
+
+function envStep(r,c,a){
+  const nr=r+ACTS[a].dr, nc=c+ACTS[a].dc;
+  if(nr<0||nr>=N||nc<0||nc>=N||isObst(nr,nc)) return {ns:{r,c}, reward:-5, done:false};
+  if(nr===GOAL.r && nc===GOAL.c) return {ns:{r:nr,c:nc}, reward:100, done:true};
+  return {ns:{r:nr,c:nc}, reward:-1, done:false};
+}
+
+function stepOnce(){
+  const {r,c}=state;
+  const a=chooseAction(r,c);
+  const {ns,reward,done}=envStep(r,c,a);
+  let bestNext=-Infinity;
+  for(let k=0;k<4;k++) bestNext=Math.max(bestNext, Q[qi(ns.r,ns.c,k)]);
+  const idx=qi(r,c,a);
+  const oldQ=Q[idx];
+  const tdError=reward+GAMMA*bestNext-oldQ;
+  const newQ=oldQ+ALPHA*tdError;
+  Q[idx]=newQ;
+  lastUpdate={
+    s:{r,c}, a, reward, ns:{...ns}, bestNext, oldQ, tdError, newQ,
+    qAll:[0,1,2,3].map(k=>Q[qi(r,c,k)])
+  };
+  state=ns; stepN++; trail.push({...state});
+  if(done || stepN>300){
+    lastLen=stepN; bestLen=Math.min(bestLen,stepN);
+    episode++;
+    state={...START}; trail=[{...state}]; stepN=0;
+  }
+}
+
+function drawQBar(){
+  const cv=document.getElementById('qbar'), ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  if(!lastUpdate) return;
+  const vals=lastUpdate.qAll;
+  const maxAbs=Math.max(1,...vals.map(v=>Math.abs(v)));
+  const padL=10,padR=10,padT=14,padB=26;
+  const plotW=W-padL-padR, plotH=H-padT-padB;
+  const zeroY=padT+plotH/2;
+  const col=plotW/4, barW=col*0.56;
+  const textColor=getComputedStyle(document.body).color;
+  ctx.strokeStyle="#9aa5b1"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(padL,zeroY); ctx.lineTo(W-padR,zeroY); ctx.stroke();
+  for(let i=0;i<4;i++){
+    const x=padL+col*i+(col-barW)/2;
+    const h=(vals[i]/maxAbs)*(plotH/2)*0.9;
+    const y=h>=0? zeroY-h : zeroY, barH=Math.abs(h);
+    const taken=(i===lastUpdate.a);
+    ctx.globalAlpha=taken?1:0.5;
+    ctx.fillStyle=taken?"#D48A00":"#2E74B5";
+    ctx.fillRect(x,y,barW,barH);
+    ctx.globalAlpha=1;
+    ctx.fillStyle=textColor; ctx.font="12px sans-serif"; ctx.textAlign="center";
+    ctx.fillText(ANAMES[i]+(taken?' ★':''), x+barW/2, H-10);
+    ctx.fillText(vals[i].toFixed(2), x+barW/2, h>=0? y-4 : y+barH+13);
+  }
+  ctx.textAlign="left";
+}
+
+function updateFormula(){
+  const info=document.getElementById('qinfo'), box=document.getElementById('formula');
+  if(!lastUpdate) return;
+  const {s,a,reward,ns,bestNext,oldQ,tdError,newQ}=lastUpdate;
+  info.innerHTML=`状态 s=(${s.r},${s.c}) → 选择的动作 a=<b style="color:#D48A00">${ANAMES[a]}</b> → 到达 s'=(${ns.r},${ns.c})，`
+    +`即时奖励 r=${reward}。橙色柱 = 这一步实际选并更新的动作，★ 同时也是更新后 4 个动作里最大的（如果不是，说明还没学明白，继续训练会被修正）。`;
+  box.textContent=
+`Q(s,a) ← Q(s,a) + α × [ r + γ × max Q(s',·) − Q(s,a) ]
+
+代入本步数字（α=0.15, γ=0.9）：
+Q((${s.r},${s.c}), ${ANAMES[a]}) ← ${oldQ.toFixed(3)} + 0.15 × [ ${reward} + 0.9 × ${bestNext.toFixed(3)} − ${oldQ.toFixed(3)} ]
+                  = ${oldQ.toFixed(3)} + 0.15 × ${tdError.toFixed(3)}
+                  = ${newQ.toFixed(3)}`;
+}
+
+function maxQCell(r,c){ let m=-Infinity; for(let a=0;a<4;a++) m=Math.max(m,Q[qi(r,c,a)]); return m; }
+
+function draw(){
+  const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+  const W=cv.width, S=W/N;
+  ctx.clearRect(0,0,W,W);
+  let mn=Infinity,mx=-Infinity;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){ if(isObst(r,c))continue; const v=maxQCell(r,c); if(v<mn)mn=v; if(v>mx)mx=v; }
+  const span=(mx-mn)||1;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    if(isObst(r,c)){
+      ctx.fillStyle="#374151"; ctx.fillRect(c*S,r*S,S,S);
+      ctx.strokeStyle="#9aa5b1aa"; ctx.strokeRect(c*S,r*S,S,S);
+      ctx.strokeStyle="#6b7280"; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(c*S+S*0.2,r*S+S*0.2); ctx.lineTo(c*S+S*0.8,r*S+S*0.8);
+      ctx.moveTo(c*S+S*0.8,r*S+S*0.2); ctx.lineTo(c*S+S*0.2,r*S+S*0.8); ctx.stroke();
+      continue;
+    }
+    const v=(maxQCell(r,c)-mn)/span;
+    ctx.fillStyle=`rgba(46,116,181,${0.06+0.55*v})`;
+    ctx.fillRect(c*S,r*S,S,S);
+    ctx.strokeStyle="var(--line)"; ctx.strokeStyle="#9aa5b1aa";
+    ctx.strokeRect(c*S,r*S,S,S);
+    // policy arrow
+    let best=0,bv=-Infinity; for(let a=0;a<4;a++){const q=Q[qi(r,c,a)]; if(q>bv){bv=q;best=a;}}
+    if(bv>0){
+      const cx=c*S+S/2, cy=r*S+S/2, L=S*0.22;
+      const d=ACTS[best];
+      ctx.strokeStyle="#D48A00"; ctx.fillStyle="#D48A00"; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(cx-d.dc*L,cy-d.dr*L); ctx.lineTo(cx+d.dc*L,cy+d.dr*L); ctx.stroke();
+      const ang=Math.atan2(d.dr,d.dc), ex=cx+d.dc*L, ey=cy+d.dr*L;
+      ctx.beginPath(); ctx.moveTo(ex,ey);
+      ctx.lineTo(ex-6*Math.cos(ang-0.4), ey-6*Math.sin(ang-0.4));
+      ctx.lineTo(ex-6*Math.cos(ang+0.4), ey-6*Math.sin(ang+0.4));
+      ctx.closePath(); ctx.fill();
+    }
+    if(r===selected.r&&c===selected.c){
+      ctx.strokeStyle="#2E74B5"; ctx.lineWidth=3;
+      ctx.strokeRect(c*S+1.5,r*S+1.5,S-3,S-3);
+    }
+  }
+  // start / goal
+  ctx.fillStyle="#2E9E5B"; ctx.fillRect(START.c*S+S*0.32, START.r*S+S*0.32, S*0.36, S*0.36);
+  ctx.fillStyle="#D64545";
+  ctx.beginPath(); ctx.arc(GOAL.c*S+S/2, GOAL.r*S+S/2, S*0.26, 0, 7); ctx.fill();
+  // trail
+  ctx.strokeStyle="#2E74B5"; ctx.lineWidth=3; ctx.globalAlpha=0.8;
+  ctx.beginPath();
+  trail.forEach((p,i)=>{ const x=p.c*S+S/2, y=p.r*S+S/2; i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.stroke(); ctx.globalAlpha=1;
+  // agent
+  ctx.fillStyle="#2E74B5";
+  ctx.beginPath(); ctx.arc(state.c*S+S/2, state.r*S+S/2, S*0.3, 0, 7); ctx.fill();
+
+  document.getElementById('ep').textContent=episode;
+  document.getElementById('st').textContent=stepN;
+  document.getElementById('eps').textContent=epsilon().toFixed(2);
+  document.getElementById('last').textContent=lastLen??'–';
+  document.getElementById('best').textContent=isFinite(bestLen)?bestLen:'–';
+  document.getElementById('opt').textContent=OPTIMAL_LEN;
+  updateQPanel();
+  drawQBar();
+  updateFormula();
+}
+
+let lastTime=null;
+function loop(ts){
+  if(running){
+    if(lastTime==null) lastTime=ts;
+    const sps=+document.getElementById('speed').value;
+    const dt=(ts-lastTime)/1000; lastTime=ts;
+    let n=Math.max(1,Math.round(sps*dt));
+    for(let i=0;i<n;i++) stepOnce();
+    draw();
+  } else { lastTime=null; }
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('toggle').addEventListener('click',e=>{
+  running=!running; e.target.textContent= running? '⏸ 暂停':'▶ 开始';
+});
+document.getElementById('reset').addEventListener('click',()=>reset(true));
+document.getElementById('step').addEventListener('click',()=>{ stepOnce(); draw(); });
+document.getElementById('cv').addEventListener('click',e=>{
+  const cv=e.currentTarget, rect=cv.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*(cv.width/rect.width), y=(e.clientY-rect.top)*(cv.height/rect.height);
+  const S=cv.width/N, c=Math.floor(x/S), r=Math.floor(y/S);
+  if(r>=0&&r<N&&c>=0&&c<N){ selected={r,c}; updateQPanel(); draw(); }
+});
+requestAnimationFrame(loop);
+draw();
+</script>
+</body>
+</html>

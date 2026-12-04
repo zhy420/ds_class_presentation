@@ -1,0 +1,1228 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>表达式转换演示</title><style>
+  :root{
+    --cell: 58px;     /* 盒子宽度让给代码区后，把演示卡片放大，舞台依然唱主角 */
+    --gap: 10px;
+    --ink: #1f2937;
+    --ink-2: #55637a;
+    --line: #d7dee8;
+    --blue: #3b7ddd;
+    --orange: #e8850f;
+    --green: #289a58;
+    --red: #d92d20;
+    --panel: #ffffff;
+  }
+  *{ box-sizing: border-box; }
+  html, body{ height:100%; }
+  body{
+    margin:0; height:100vh; overflow:hidden;
+    background: linear-gradient(180deg,#f3f6fa,#e7edf5);
+    color: var(--ink);
+    font-family: "宋体", SimSun, "Songti SC", "Noto Serif CJK SC", serif;
+    font-size: 15px;
+    display:flex; flex-direction:column;
+  }
+
+  /* ================= 顶部工具栏 ================= */
+  header{
+    flex:0 0 auto; display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+    padding:9px 16px; background:#fff; border-bottom:1px solid var(--line);
+    box-shadow:0 1px 6px rgba(31,41,55,.06); z-index:5;
+  }
+  .brand{ font-size:19px; color:#16324f; letter-spacing:.5px; }
+  .brand span{ color:var(--ink-2); font-size:13px; margin-left:8px; }
+  .group{ display:flex; align-items:center; gap:7px; }
+  .group > .lab{ color:var(--ink-2); font-size:13px; }
+  .sep{ width:1px; height:26px; background:var(--line); }
+  button{
+    font-family: inherit; font-size:14px; color:var(--ink);
+    background:#f7f9fc; border:1px solid var(--line); border-radius:7px;
+    padding:6px 12px; cursor:pointer; transition:.15s;
+  }
+  button:hover:not(:disabled){ background:#eaf1fb; border-color:#a9c3e6; }
+  button:disabled{ opacity:.42; cursor:default; }
+  button.primary{ background:#e8f0fd; border-color:#a9c3e6; color:#1c4f9c; }
+  button.on{ background:var(--blue); border-color:var(--blue); color:#fff; }
+  button.nbtn{ min-width:64px; }
+  button.nbtn.on{ background:#16324f; border-color:#16324f; color:#fff; }
+
+  /* ================= 主体 ================= */
+  main{ flex:1 1 auto; display:flex; min-height:0; padding:10px 12px 12px; gap:12px; }
+
+  .stage{
+    flex:1 1 auto; min-width:0; min-height:0;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 2px 10px rgba(31,41,55,.05);
+    display:flex; flex-direction:column; padding:11px 18px 8px;
+  }
+
+  /* 旁白 */
+  .narration{
+    flex:0 0 auto; display:flex; align-items:center; gap:12px; min-height:54px;
+    padding:8px 14px; border-radius:9px; border-left:6px solid var(--blue);
+    background:#f2f7ff; font-size:16.5px; line-height:1.45;
+    transition: background-color .25s, border-color .25s;
+  }
+  .narration .tag{
+    flex:0 0 auto; font-size:13px; padding:3px 9px; border-radius:20px;
+    background:#dbe8fb; color:#1c4f9c; white-space:nowrap;
+  }
+  .narration.k-push{ background:#fff6e9; border-left-color:var(--orange); }
+  .narration.k-push .tag{ background:#fbe3c4; color:#95530a; }
+  .narration.k-pop,.narration.k-output,.narration.k-count,.narration.k-assign{ background:#eefaf3; border-left-color:var(--green); }
+  .narration.k-pop .tag,.narration.k-output .tag,.narration.k-count .tag,.narration.k-assign .tag{ background:#cdeedc; color:#1c6b41; }
+  .narration.k-undo-pop,.narration.k-undo-push{ background:#f4f5f7; border-left-color:#9aa6b8; border-left-style:dashed; }
+  .narration.k-undo-pop .tag,.narration.k-undo-push .tag{ background:#e2e6ec; color:#5b6879; }
+  .narration.k-call,.narration.k-init{ background:#f6f3ff; border-left-color:#7b5ce0; }
+  .narration.k-call .tag,.narration.k-init .tag{ background:#e5ddfb; color:#4a2fa8; }
+
+  /* 三行流程 */
+  .flow{
+    flex:1 1 auto; min-height:0;
+    display:flex; flex-direction:column; justify-content:center; gap:2px; padding:4px 0;
+  }
+  .row{ display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .rowhead{ font-size:13.5px; color:var(--ink-2); }
+  .rowhead em{ font-style:normal; color:#8b98ab; }
+  .slots{ display:flex; gap:var(--gap); }
+
+  .slot{
+    width:var(--cell); height:var(--cell); border-radius:10px;
+    border:2px dashed #d4dce7; background:#fafcfe;
+    display:flex; align-items:center; justify-content:center;
+    color:#c2ccd9; font-size:13px;
+  }
+
+  .stackwrap{ display:flex; align-items:flex-end; gap:14px; }
+  .stackbox{
+    padding:0 10px; border-left:3px solid #b9c6d6; border-right:3px solid #b9c6d6;
+    border-bottom:3px solid #b9c6d6; border-radius:0 0 8px 8px;
+    background:linear-gradient(180deg,rgba(232,133,15,.035),rgba(232,133,15,.10));
+  }
+  .cells{ display:flex; flex-direction:column-reverse; gap:var(--gap); padding:6px 0 7px; }
+  .cell{
+    width:var(--cell); height:var(--cell); border-radius:10px;
+    border:2px dashed #d4dce7; background:rgba(255,255,255,.6);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .cell.filled{ border-color:transparent; background:transparent; }
+  .stackmarks{ display:flex; flex-direction:column; justify-content:space-between; align-self:stretch; padding:2px 0 6px; }
+  .stackmarks div{ font-size:12.5px; color:#8b98ab; }
+
+  /* 卡片 */
+  .card{
+    width:var(--cell); height:var(--cell); border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:calc(var(--cell) * 0.44); color:#fff; line-height:1; background:#94a3b8;
+    box-shadow:0 2px 0 rgba(0,0,0,.16), 0 5px 12px rgba(15,23,42,.16);
+    transition: background-color .3s ease, box-shadow .2s ease;
+    will-change: transform;
+  }
+  .card.in-input{ background:var(--blue); }
+  .card.in-stack{ background:var(--orange); }
+  .card.in-output{ background:var(--green); }
+  .card.flying{ z-index:60; box-shadow:0 12px 26px rgba(15,23,42,.32); }
+
+  .arrowline{ font-size:13px; color:#9aa6b8; padding:1px 0; text-align:center; }
+  .arrowline b{ font-weight:normal; color:var(--orange); }
+  .arrowline i{ font-style:normal; color:var(--green); }
+
+  /* 已找到的序列 */
+  /* 高度写死：解标签会越攒越多，如果让它自然撑高，动画区的可用高度就会随步数变化 */
+  .solsbar{
+    flex:0 0 auto; display:flex; align-items:flex-start; gap:10px;
+    height:52px; padding-top:7px; margin-top:3px; border-top:1px solid #eef2f7;
+    overflow:hidden;
+  }
+  .solsbar .t{ flex:0 0 auto; font-size:12.5px; color:var(--ink-2); padding-top:4px; }
+  .sols{ flex:1 1 auto; display:flex; flex-wrap:wrap; gap:5px; max-height:100%; overflow-y:auto; }
+  .sol{
+    font-family: Consolas, "Courier New", monospace; font-size:12.5px;
+    padding:2px 8px; border-radius:6px; background:#eefaf3; color:#1c6b41;
+    border:1px solid #cdeedc;
+  }
+  .sol.new{ background:var(--green); color:#fff; border-color:var(--green); }
+  .sol.more{ background:#f2f5f9; color:#8b98ab; border-color:#e2e8f0; }
+  .sols .empty{ color:#a8b3c1; font-size:12.5px; padding-top:4px; }
+
+  .footer{
+    flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    gap:14px; padding-top:7px; border-top:1px solid #eef2f7;
+    font-size:12.5px; color:var(--ink-2);
+  }
+  /* white-space:nowrap 防止文字被挤成一列单字；整体换行可以，页脚高度会被锁死 */
+  .legend{ display:flex; align-items:center; gap:6px; flex:1 1 auto; min-width:0; flex-wrap:wrap; white-space:nowrap; }
+  .dot{ width:11px; height:11px; border-radius:3px; display:inline-block; vertical-align:-1px; }
+  .d-blue{background:var(--blue)} .d-orange{background:var(--orange)} .d-green{background:var(--green)}
+  .lg-gap{ margin-left:10px; }
+  .progress{ display:flex; align-items:center; gap:9px; white-space:nowrap; }
+  .bar{ width:160px; height:7px; border-radius:4px; background:#e6ecf4; overflow:hidden; }
+  .bar > i{ display:block; height:100%; width:0; background:var(--blue); transition: width .15s linear; }
+
+  /* ================= 右侧代码栏 ================= */
+  aside{
+    /* 不能用 clamp 设下限：窄屏时那把左边舞台挤没了（1024×768 上只剩 266px） */
+    flex:0 0 auto; width:min(56vw, 1180px); min-width:0;
+    display:flex; flex-direction:column; gap:10px; min-height:0;
+  }
+  .pane{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 2px 10px rgba(31,41,55,.05);
+  }
+  .vars{ display:grid; grid-template-columns:repeat(5,1fr); flex:0 0 auto; }
+  .vars .v{ padding:6px 4px 7px; text-align:center; border-right:1px solid #f0f4f9; }
+  .vars .v:last-child{ border-right:none; }
+  .vars .k{ font-size:12px; color:#8b98ab; }
+  .vars .n{ font-size:18px; color:#16324f; margin-top:1px; }
+  .vars .v.hot .n{ color:var(--orange); }
+
+  .codepane{ flex:1 1 auto; display:flex; flex-direction:column; min-height:0; }
+  .codehead{
+    flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    gap:10px; padding:7px 12px 6px; border-bottom:1px solid #eef2f7; font-size:13px; color:var(--ink-2);
+  }
+  .chain{ display:flex; align-items:center; gap:7px; font-family:Consolas,"Courier New",monospace; font-size:13.5px; color:#16324f; }
+  .chain .arw{ color:#9aa6b8; }
+  .chain .cal{ color:var(--green); }
+  .hint{ font-size:12px; color:#9aa6b8; }
+
+  .codebox{ flex:1 1 auto; min-height:0; overflow:hidden; --fs:12px; --lh:19px; padding:6px 8px 8px; }
+  .codecols{ display:grid; gap:13px; }
+  .codebox .codecols{ height:100%; }
+  .codecol{ min-width:0; }
+  .codebox .codecol{ overflow:hidden; }
+  /* 窗口过矮、放不下时的兜底：整块代码可以纵向滚动 */
+  .codebox.scrollmode{ overflow-y:auto; }
+  .codebox.scrollmode .codecols{ height:auto; }
+  .codebox.scrollmode .codecol{ overflow:visible; }
+
+  /* 每个函数一张卡片 */
+  .fcard{
+    border:1.5px solid #e3e9f2; border-radius:9px; background:#fdfeff;
+    margin-bottom:6px; overflow:hidden; transition:border-color .15s, background-color .15s;
+  }
+  .fcard:last-child{ margin-bottom:0; }
+  .fcard > .fhead{
+    display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+    padding:0 8px 1px; background:#f4f7fb; border-bottom:1px solid #eaf0f8;
+    font-size:calc(var(--fs) - 2px); line-height:1.3; color:#93a1b3;
+  }
+  .fcard > .fhead .fname{ font-family:Consolas,"Courier New",monospace; color:#2b4a72; font-size:calc(var(--fs) - 1px); }
+  .fcard > .fbody{ padding:1px 0 2px; }
+  .fcard.on-fn{ border-color:#8db6ea; }
+  .fcard.on-fn > .fhead{ background:#e3eefc; border-bottom-color:#c9dcf6; color:#4a6b96; }
+  .fcard.on-cal{ border-color:#9ad3b3; }
+  .fcard.on-cal > .fhead{ background:#e6f6ec; border-bottom-color:#c6e8d4; color:#3f7a5b; }
+
+  .ln{
+    display:flex; align-items:flex-start;
+    font-family:Consolas,"Courier New",monospace;
+    font-size:var(--fs); line-height:var(--lh);
+  }
+  .ln .bp{ flex:0 0 12px; height:var(--lh); display:flex; align-items:center; justify-content:center; }
+  .ln .bp::before{
+    content:""; width:8px; height:8px; border-radius:50%; background:transparent;
+    transition: background-color .12s;
+  }
+  .ln .no{
+    flex:0 0 27px; text-align:right; color:#c3ccd8; font-size:calc(var(--fs) - 1px);
+    height:var(--lh); user-select:none;
+  }
+  .ln .tx{ flex:1 1 auto; min-width:0; color:#39465a; white-space:pre-wrap; word-break:break-word; padding-left:7px; }
+
+  /* 高亮：整个函数体淡蓝；它正调用的函数淡绿；当前行红点 */
+  .ln.fn{ background:#eef4fd; }
+  .ln.fn .tx{ color:#2c4a72; }
+  .ln.callee{ background:#eaf8ef; }
+  .ln.callee .tx{ color:#25604a; }
+  .ln.active{ background:#ffe4a3; }
+  .ln.active .tx{ color:#6b4400; }
+  .ln.active .no{ color:#a06a00; }
+  .ln.active .bp::before{ background:var(--red); box-shadow:0 0 0 3px rgba(217,45,32,.16); }
+
+  /* ================= 全屏完整源码 ================= */
+  .overlay{
+    position:fixed; inset:0; z-index:50; display:none;
+    background:#fbfcfe; flex-direction:column;
+  }
+  .overlay.show{ display:flex; }
+  .ovhead{
+    flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    gap:14px; padding:9px 18px; border-bottom:1px solid var(--line); background:#fff;
+  }
+  .ovhead .t{ font-size:17px; color:#16324f; }
+  .ovhead .t span{ font-size:12.5px; color:var(--ink-2); margin-left:10px; }
+  .ovbody{ flex:1 1 auto; min-height:0; overflow:hidden; display:flex; justify-content:center; align-items:flex-start; padding:10px 14px 14px; }
+
+  @media (max-width:1700px){   /* 窄一点就压缩工具栏，避免它折成两行白占高度 */
+    header{ gap:10px; padding:6px 12px; }
+    header button{ font-size:13px; padding:4px 9px; }
+    .brand{ font-size:17px; }
+    .brand span{ display:none; }
+    .narration{ font-size:15px; min-height:46px; }
+  }
+  @media (max-width:1600px){   /* 中等屏幕就先去掉图例里的长句，免得页脚换行撑高 */
+    .legend .lgtext{ display:none; }
+  }
+  @media (max-width:1200px){   /* 低分辨率投影：进一步压缩 */
+    .narration{ font-size:14px; padding:6px 10px; }
+    .rowhead em{ display:none; }
+    .solsbar .t{ font-size:12px; }
+  }
+body{overflow:auto}main{min-height:600px}select,input{font:inherit;border:1px solid var(--line);border-radius:6px;padding:5px 8px}aside{width:49vw}.entry{display:flex;gap:7px;margin-bottom:8px}.entry input{min-width:0;flex:1}.flow{overflow:auto;gap:7px;justify-content:flex-start;padding-top:12px}.slots{flex-wrap:wrap;justify-content:center}.token{background:var(--blue);color:white;padding:8px 13px;border-radius:8px;min-width:40px;text-align:center}.token.active{outline:3px solid var(--orange)}.cells{min-width:220px;max-width:32vw;max-height:240px;overflow:auto}.cell{width:auto;height:auto;min-height:38px;padding:8px 14px;background:var(--orange);border:0;color:white;font-size:16px;overflow-wrap:anywhere}.empty{padding:15px;color:#9aa6b8}#output{color:var(--green);padding:8px;overflow-wrap:anywhere;max-width:100%}.solsbar{height:90px}.sols{display:block}.sol{margin-bottom:4px;overflow-wrap:anywhere}.vars{grid-template-columns:repeat(3,minmax(0,1fr))}.vars .v{border-bottom:1px solid #eef2f7}.vars .n{font-size:15px;overflow-wrap:anywhere;max-height:74px;overflow:auto}.vars .v.hot{background:#fff5e5}pre{font:14px/1.9 Consolas,SimSun,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;margin:0}#code span{display:block}#code .current{background:#ffe4a3;color:#6b4400}#code .current:before{content:'● ';color:var(--red)}.tips{padding:0 12px;font-size:14px;line-height:1.8}.error{color:#b42318;background:#fff0ee}.expanded{position:fixed;inset:55px 12px 12px;width:auto;z-index:90;background:white}.expanded .codebox{--fs:18px}.expanded pre{font-size:20px}@media(max-width:800px){main{flex-direction:column}aside{width:100%;min-height:500px}.cells{max-width:75vw}.stage{min-height:600px}}  /* ================= 知识图谱 ================= */
+  #kgwrap{ position:fixed; inset:0; z-index:120; background:#f7f9fc; display:none; flex-direction:column; }
+  #kgwrap.on{ display:flex; }
+  .kghead{ flex:0 0 auto; display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:9px 16px;
+           background:#fff; border-bottom:1px solid var(--line); box-shadow:0 1px 6px rgba(31,41,55,.06); }
+  .kghead .t{ font-size:18px; color:#16324f; }
+  .kghead .t span{ font-size:13px; color:var(--ink-2); margin-left:10px; }
+  .kghead .sp{ flex:1 1 auto; }
+  .kglegend{ display:flex; gap:11px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-2); }
+  .kglegend i{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+  .kgbody{ flex:1 1 auto; min-height:0; display:flex; }
+  #kgsvg{ flex:1 1 auto; min-width:0; display:block; cursor:grab;
+          background:radial-gradient(circle at 1px 1px,#dfe6f0 1px,transparent 0) 0 0/22px 22px; }
+  #kgsvg.grabbing{ cursor:grabbing; }
+  .kgnode{ cursor:pointer; }
+  .kgnode text{ font-family:"宋体",SimSun,serif; font-size:13px; pointer-events:none; }
+  .kgedge{ stroke:#c3cddc; stroke-width:1.2; }
+  .kglabel{ font-family:"宋体",SimSun,serif; font-size:11px; fill:#93a0b3;
+            paint-order:stroke; stroke:#f7f9fc; stroke-width:3px; pointer-events:none; }
+  .dim{ opacity:.12; }
+  .kgside{ flex:0 0 300px; border-left:1px solid var(--line); background:#fff; padding:12px 14px; overflow:auto; }
+  .kgside .kh{ font-size:15.5px; color:#16324f; margin-bottom:7px; }
+  .kgside .kcat{ display:inline-block; font-size:12px; color:#fff; padding:1px 9px; border-radius:9px; margin-bottom:9px; }
+  .kgside .kd{ font-size:13.5px; line-height:1.9; color:var(--ink); }
+  .kgside .kr{ margin-top:12px; border-top:1px solid #eef2f7; padding-top:9px; }
+  .kgside .kr h4{ margin:0 0 5px; font-size:12.5px; color:var(--ink-2); font-weight:normal; }
+  .kgside .kr div{ font-size:12.5px; color:var(--ink-2); line-height:1.95; cursor:pointer; }
+  .kgside .kr div:hover{ color:var(--blue); }
+  .kgside .kr em{ font-style:normal; color:#9aa6b8; }
+  .kgside .kempty{ font-size:13px; color:#9aa6b8; line-height:1.9; }
+  @media(max-width:900px){ .kgside{ flex-basis:240px; } }
+</style></head><body><header><div class="brand">表达式转换<span>前缀 · 中缀 · 后缀</span></div><div class="sep"></div><div class="group"><select id="kind"><option value="postfix">后缀输入</option><option value="prefix">前缀输入</option><option value="infix">中缀输入</option></select></div><div class="sep"></div><div class="group"><span class="lab">显示形式</span><select id="form"><option value="mid" selected>中缀</option><option value="pre">前缀</option><option value="post">后缀</option></select></div><div class="sep"></div><div class="group"><button id="first">重置</button><button id="prev">◀ 上一步</button><button id="play" class="primary">▶ 播放</button><button id="next">下一步 ▶</button><button id="end">跳到结果</button></div><div class="group"><span class="lab">速度</span><select id="speed"><option value="1400">慢</option><option value="850" selected>正常</option><option value="400">快</option></select></div><div class="sep"></div><button id="full">放大看算法（F）</button><div class="sep"></div><button id="kgopen">知识图谱（K）</button></header>
+<main><section class="stage"><div class="entry"><input id="expr" value="3 4 + 2 *" aria-label="表达式"><button id="build" class="primary">开始转换</button><button id="example">载入示例</button></div><div class="entry"><input id="item" placeholder="逐项输入数字或符号" aria-label="逐项输入"><button id="append">加入</button><button id="undo">撤回</button></div><div class="narration" id="message" role="status" aria-live="polite"></div><div class="flow"><div class="row"><div class="rowhead">① 输入序列 A <em id="phase"></em></div><div class="slots" id="tokens"></div></div><div class="arrowline">入栈 ↓ <b>Push</b></div><div class="row"><div class="rowhead" id="stackTitle">② 栈 S</div><div class="stackwrap"><div class="stackbox"><div class="cells" id="stack"></div></div><div class="stackmarks"><div>↑ 栈顶 top</div><div>栈底 ↓</div></div></div></div><div class="arrowline">出栈 ↓ <i>Pop</i>　组合后重新入栈</div><div class="row"><div class="rowhead">③ 当前输出 / 子表达式</div><div id="output"></div></div></div><div class="solsbar"><div class="t">转换结果</div><div class="sols"><div class="sol">前缀：<span id="preResult"></span></div><div class="sol">全括号中缀：<span id="midResult"></span></div><div class="sol">后缀：<span id="postResult"></span></div></div><div class="footer"><div class="legend"><span class="dot d-blue"></span>输入<span class="dot d-orange"></span>栈中<span class="dot d-green"></span>输出</div><div class="progress"><span id="progress"></span><span class="bar"><i id="barFill"></i></span></div></div></section>
+<aside><div class="pane"><div class="codehead">重要变量监视 <span class="hint">橙色表示本步发生变化</span></div><div class="vars" id="watch"></div></div><div class="pane codepane"><div class="codehead"><div class="chain">栈转换算法</div><span class="hint">红点＝当前步骤</span></div><div class="codebox scrollmode"><div class="fcard on-fn"><div class="fhead"><span class="fname">当前阶段的算法步骤</span></div><pre id="code"></pre></div><div class="fcard"><div class="fhead"><span class="fname">入栈与出栈（C 语言）</span></div><pre>/* 栈顶初始值为 -1 */
+void push(Stack *s, char x[]) {
+    strcpy(s->data[++s->top], x);
+}
+int pop(Stack *s, char x[]) {
+    if (s->top == -1) return 0;
+    strcpy(x, s->data[s->top--]);
+    return 1;
+}</pre></div><div class="fcard"><div class="fhead">操作说明</div><p class="tips">前缀、后缀各项用空格分隔。中缀可直接输入 3+4*2。负数作为完整数字输入，如 -3。</p><p class="tips">后缀正序扫描：先弹右，再弹左。<br>前缀逆序扫描：先弹左，再弹右。<br>中缀先转后缀，每层运算都保留括号。</p></div></div></div></aside></main><script>
+/* 使用数组作为顺序栈，push 入栈，pop 出栈。
+ *
+ * 中缀 → 后缀：一个运算符栈 + 一次从左到右扫描，再逐层组合出三式；
+ * 后缀 → 三式：从左向右扫描，先弹出的是【右】操作数；
+ * 前缀 → 三式：从右向左扫描，先弹出的是【左】操作数。
+ * 每个子表达式同时保存前缀、中缀（每层运算保留括号）、后缀三种写法。
+ */
+(function (root) {
+
+    /* 运算符优先级：+ - 为 1，* / 为 2，^ 为 3 */
+    const rank = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3 };
+
+    /* 是否为运算符 */
+    function isOp(t) {
+        return ['+', '-', '*', '/', '^'].includes(t);
+    }
+
+    /* 是否为操作数：带正负号的数字，或标识符 */
+    function operand(t) {
+        return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(t)
+            || /^[a-zA-Z][a-zA-Z0-9_]*$/.test(t);
+    }
+
+    /* 把输入串切成记号。
+       中缀式逐字符扫描（允许不写空格）；前缀、后缀各项用空格分隔。 */
+    function tokenize(text, kind) {
+        text = text.trim().replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
+        if (!text) throw Error('请先输入表达式。');
+        if (kind !== 'infix') return text.split(/\s+/);
+
+        const result = [];
+        let i = 0;
+        let need = true;                      /* 下一个记号应当是操作数 */
+
+        while (i < text.length) {
+            if (/\s/.test(text[i])) {
+                i++;
+                continue;
+            }
+
+            const part = text.slice(i);
+            const numberPattern = need
+                ? /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)/   /* 操作数位置才允许带正负号 */
+                : /^(?:\d+(?:\.\d*)?|\.\d+)/;
+            const m = part.match(numberPattern)
+                || part.match(/^[a-zA-Z][a-zA-Z0-9_]*/);
+
+            if (m) {
+                result.push(m[0]);
+                i += m[0].length;
+                need = false;
+            } else if ('()+-*/^'.includes(text[i])) {
+                const t = text[i++];
+                result.push(t);
+                need = t !== ')';
+            } else {
+                throw Error('无法识别字符：' + text[i]);
+            }
+        }
+        return result;
+    }
+
+    /* form 决定动画里子表达式用哪种写法显示：pre 前缀 / mid 中缀 / post 后缀 */
+    function convertExpression(text, kind, form) {
+        const show = (form === 'pre' || form === 'post') ? form : 'mid';
+
+        if (!['prefix', 'postfix', 'infix'].includes(kind)) {
+            throw Error('未知表达式类型。');
+        }
+
+        let tokens = tokenize(text, kind);
+        const steps = [];
+        let watch = { left: '—', right: '—', first: '—', second: '—', combined: '—' };
+
+        if (tokens.length > 64) throw Error('课堂演示最多支持 64 项。');
+
+        /* 记录一步演示状态：
+           phase  阶段名        ts     当前记号序列（快照）
+           index  当前下标      stack  当前栈内容（快照）
+           output 当前输出      text   讲解文字
+           code   代码行清单    line   当前高亮的代码行
+           watch  右侧变量监视表 */
+        const add = (phase, ts, index, stack, output, text, code, line) => steps.push({
+            phase,
+            tokens: ts.slice(),
+            index,
+            stack: stack.slice(),
+            output,
+            text,
+            code,
+            line,
+            watch: {
+                ...watch,
+                i: index,
+                current: ts[index] ?? '—',
+                top: stack.length - 1,
+                size: stack.length
+            }
+        });
+
+        let source = kind;
+
+        /* ================= 第一步：中缀式先转成后缀式 ================= */
+        if (kind === 'infix') {
+            const code = [
+                '操作数直接加入输出序列',
+                '左括号入栈',
+                '右括号使运算符出栈，直到左括号',
+                '按优先级弹栈，再压入当前运算符',
+                '扫描结束，把剩余运算符出栈'
+            ];
+            const ops = [];                   /* 运算符栈 */
+            const out = [];                   /* 后缀输出序列 */
+            let need = true;
+
+            const snap = (i, msg, line) =>
+                add('中缀转后缀', tokens, i, ops, out.join(' '), msg, code, line);
+
+            snap(-1, '从左向右扫描中缀表达式，使用一个运算符栈。', -1);
+
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+
+                if (operand(t)) {
+                    /* 规则 1：操作数直接加入输出序列 */
+                    if (!need) throw Error('操作数之间缺少运算符。');
+                    out.push(t);
+                    need = false;
+                    snap(i, '操作数 ' + t + ' 直接加入后缀输出。', 0);
+
+                } else if (t === '(') {
+                    /* 规则 2：左括号入栈 */
+                    if (!need) throw Error('左括号前缺少运算符。');
+                    ops.push(t);
+                    snap(i, '左括号入栈，限定内部运算范围。', 1);
+
+                } else if (t === ')') {
+                    /* 规则 3：右括号使运算符出栈，直到左括号 */
+                    if (need) throw Error('括号为空或右括号前缺少操作数。');
+                    while (ops.length && ops.at(-1) !== '(') {
+                        const v = ops.pop();
+                        out.push(v);
+                        snap(i, '弹出 ' + v + '，加入后缀输出。', 2);
+                    }
+                    if (!ops.length) throw Error('右括号没有匹配的左括号。');
+                    ops.pop();                /* 丢弃匹配的左括号 */
+                    snap(i, '丢弃匹配的左括号，括号不写入后缀。', 2);
+
+                } else if (isOp(t)) {
+                    /* 规则 4：按优先级弹栈，再压入当前运算符 */
+                    if (need) throw Error('运算符前缺少操作数，负数请作为完整数字输入。');
+                    while (ops.length
+                        && ops.at(-1) !== '('
+                        && (rank[ops.at(-1)] > rank[t]
+                            || (rank[ops.at(-1)] === rank[t] && t !== '^'))) {
+                        const v = ops.pop();
+                        out.push(v);
+                        snap(i, '栈顶 ' + v + ' 应先执行，弹出并加入输出。', 3);
+                    }
+                    ops.push(t);
+                    need = true;
+                    snap(i, '运算符 ' + t + ' 入栈。乘方按右结合处理。', 3);
+
+                } else {
+                    throw Error('无效项：' + t);
+                }
+            }
+
+            if (need) throw Error('末尾缺少操作数。');
+
+            /* 规则 5：扫描结束，把剩余运算符出栈 */
+            while (ops.length) {
+                const t = ops.pop();
+                if (t === '(') throw Error('左括号没有匹配的右括号。');
+                out.push(t);
+                snap(-1, '扫描结束，弹出剩余运算符 ' + t + '。', 4);
+            }
+
+            tokens = out;
+            source = 'postfix';               /* 后面统一按后缀式扫描 */
+        }
+
+        /* ============ 第二步：后缀正序 / 前缀逆序，逐层组合出三式 ============ */
+        const code = [
+            '按扫描方向读取一项',
+            '操作数入栈',
+            '运算符先弹出两个子表达式',
+            '确定左、右操作数并组合',
+            '组合结果重新入栈',
+            '结束时栈内必须恰好剩一个结果'
+        ];
+        const phase = source === 'prefix' ? '前缀逆序扫描' : '后缀正序扫描';
+        const stack = [];
+
+        const snap = (i, msg, line, out = '') =>
+            add(phase, tokens, i, stack.map(x => x[show]), out, msg, code, line);
+
+        snap(-1, source === 'prefix'
+            ? '从右向左扫描，先弹出的是左操作数。'
+            : '从左向右扫描，先弹出的是右操作数。', 0);
+
+        for (let k = 0; k < tokens.length; k++) {
+            const i = source === 'prefix' ? tokens.length - 1 - k : k;
+            const t = tokens[i];
+
+            watch = { left: '—', right: '—', first: '—', second: '—', combined: '—' };
+
+            if (operand(t)) {
+                /* 规则 1：操作数入栈，负号单独加括号避免歧义 */
+                stack.push({
+                    pre: t,
+                    mid: /^[+-]/.test(t) ? '(' + t + ')' : t,
+                    post: t
+                });
+                snap(i, '操作数 ' + t + ' 入栈。', 1);
+
+            } else if (isOp(t)) {
+                /* 规则 2：运算符先弹出两个子表达式 */
+                if (stack.length < 2) throw Error('运算符 ' + t + ' 缺少操作数。');
+
+                const first = stack.pop();
+                watch.first = first[show];
+                watch[source === 'prefix' ? 'left' : 'right'] = first[show];
+                snap(i, '第一次出栈：' + first[show] + '，这是'
+                    + (source === 'prefix' ? '左' : '右') + '操作数。', 2, first[show]);
+
+                const second = stack.pop();
+                watch.second = second[show];
+                watch[source === 'prefix' ? 'right' : 'left'] = second[show];
+                snap(i, '第二次出栈：' + second[show] + '，这是'
+                    + (source === 'prefix' ? '右' : '左') + '操作数。', 2, second[show]);
+
+                /* 规则 3：确定左、右操作数并组合 */
+                const left = source === 'prefix' ? first : second;
+                const right = source === 'prefix' ? second : first;
+                const v = {
+                    pre: t + ' ' + left.pre + ' ' + right.pre,
+                    mid: '(' + left.mid + ' ' + t + ' ' + right.mid + ')',
+                    post: left.post + ' ' + right.post + ' ' + t
+                };
+
+                watch.combined = v[show];
+                snap(i, '组合：' + v[show] + '。' + (show === 'mid'
+                    ? '每次运算都保留括号。'
+                    : '这是组合结果的' + (show === 'pre' ? '前缀' : '后缀') + '写法。'),
+                    3, v[show]);
+
+                /* 规则 4：组合结果重新入栈 */
+                stack.push(v);
+                snap(i, '将组合后的子表达式重新入栈。', 4, v[show]);
+
+            } else {
+                throw Error('无效项：' + t + '。前缀、后缀不带括号，各项用空格分隔。');
+            }
+        }
+
+        /* 规则 5：结束时栈内必须恰好剩一个结果 */
+        if (stack.length !== 1) throw Error('操作数过多，无法组成一个完整表达式。');
+        snap(-1, '转换完成，栈中恰好剩一个完整表达式。', 5, stack[0][show]);
+
+        return { result: stack[0], steps };
+    }
+
+    root.convertExpression = convertExpression;
+    if (typeof module !== 'undefined') module.exports = { convertExpression };
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script><script>
+const $ = id => document.getElementById(id);
+
+let steps = [];
+let pos = 0;
+let timer = null;
+
+const examples = {
+    postfix: '3 4 + 2 *',
+    prefix: '* + 3 4 2',
+    infix: '(3 + 4) * 2'
+};
+
+function stop() {
+    clearTimeout(timer);
+    timer = null;
+    $('play').textContent = '自动播放';
+}
+
+/* 按当前步骤 steps[pos] 刷新整个演示界面 */
+function render() {
+    const s = steps[pos];
+    if (!s) return;
+
+    $('message').className = 'narration';
+    $('message').textContent = s.text;
+    $('phase').textContent = s.phase;
+
+    /* 记号序列：当前项高亮 */
+    $('tokens').replaceChildren();
+    s.tokens.forEach((t, i) => {
+        let e = document.createElement('span');
+        e.className = 'token' + (i === s.index ? ' active' : '');
+        e.textContent = t;
+        $('tokens').append(e);
+    });
+
+    /* 栈：上方是栈顶 */
+    $('stack').replaceChildren();
+    s.stack.forEach(t => {
+        let e = document.createElement('div');
+        e.className = 'cell';
+        e.textContent = t;
+        $('stack').append(e);
+    });
+    if (!s.stack.length) {
+        let e = document.createElement('div');
+        e.className = 'empty';
+        e.textContent = '空栈';
+        $('stack').append(e);
+    }
+    $('stackTitle').textContent = s.phase === '中缀转后缀'
+        ? '运算符栈（上方是栈顶）'
+        : '表达式栈（上方是栈顶）';
+
+    /* 后缀输出序列 */
+    $('output').textContent = s.output || '尚无输出';
+
+    /* 代码行清单：当前行高亮 */
+    $('code').replaceChildren();
+    s.code.forEach((line, i) => {
+        let e = document.createElement('span');
+        e.textContent = (i + 1) + '. ' + line + '\n';
+        if (i === s.line) e.className = 'current';
+        $('code').append(e);
+    });
+
+    /* 进度与按钮状态 */
+    $('progress').textContent = `${pos + 1} / ${steps.length}`;
+    $('prev').disabled = pos === 0;
+    $('first').disabled = pos === 0;
+    $('next').disabled = pos === steps.length - 1;
+
+    showWatch(s);
+    $('barFill').style.width = ((pos + 1) / steps.length * 100) + '%';
+}
+
+/* 右侧"重要变量监视"：与上一步不同时标红 */
+function showWatch(s) {
+    const prev = steps[pos - 1]?.watch || {};
+    const labels = {
+        i: '扫描下标 i（从 0 起）',
+        current: '当前项',
+        top: '栈顶下标 top',
+        size: '栈内元素数',
+        first: '第一次出栈',
+        second: '第二次出栈',
+        left: '左操作数',
+        right: '右操作数',
+        combined: '组合结果'
+    };
+
+    $('watch').replaceChildren();
+    for (const [k, label] of Object.entries(labels)) {
+        const v = document.createElement('div');
+        v.className = 'v' + (prev[k] !== s.watch[k] ? ' hot' : '');
+
+        const h = document.createElement('div');
+        h.className = 'k';
+        h.textContent = label;
+
+        const n = document.createElement('div');
+        n.className = 'n';
+        n.textContent = s.watch[k];
+
+        v.append(h, n);
+        $('watch').append(v);
+    }
+}
+
+/* 点击"开始转换"：调用算法模块，拿到结果和全部演示步骤 */
+function build() {
+    stop();
+    try {
+        const r = convertExpression($('expr').value, $('kind').value, $('form').value);
+        steps = r.steps;
+        pos = 0;
+
+        $('preResult').textContent = r.result.pre;
+        $('midResult').textContent = r.result.mid;
+        $('postResult').textContent = r.result.post;
+
+        render();
+        $('play').disabled = false;
+    } catch (e) {
+        steps = [];
+        $('message').className = 'narration error';
+        $('message').textContent = e.message;
+
+        for (const id of ['preResult', 'midResult', 'postResult']) {
+            $(id).textContent = '—';
+        }
+        for (const id of ['tokens', 'stack', 'output', 'code', 'phase', 'progress', 'watch']) {
+            $(id).textContent = '';
+        }
+        for (const id of ['prev', 'first', 'next', 'play']) {
+            $(id).disabled = true;
+        }
+    }
+}
+
+/* ---------------- 界面事件绑定 ---------------- */
+$('build').onclick = build;
+
+$('example').onclick = () => {
+    $('expr').value = examples[$('kind').value];
+    build();
+};
+
+$('kind').onchange = () => {
+    $('expr').value = examples[$('kind').value];
+    build();
+};
+
+/* 切换动画显示形式：重算一遍，并尽量停在原来那一步 */
+$('form').onchange = () => {
+    const keep = pos;
+    build();
+    if (steps.length) {
+        pos = Math.min(keep, steps.length - 1);
+        render();
+    }
+};
+
+$('append').onclick = () => {
+    const t = $('item').value.trim();
+    if (!t) return;
+    stop();
+    $('expr').value = ($('expr').value.trim() + ' ' + t).trim();
+    $('item').value = '';
+    $('message').textContent = '已加入一项，点击“开始转换”更新演示。';
+};
+
+$('item').onkeydown = e => {
+    if (e.key === 'Enter') $('append').click();
+};
+
+$('expr').oninput = () => {
+    stop();
+    $('message').textContent = '输入已修改，点击“开始转换”更新结果。';
+};
+
+$('undo').onclick = () => {
+    stop();
+    const t = $('expr').value.trim().split(/\s+/);
+    t.pop();
+    $('expr').value = t.join(' ');
+    $('message').textContent = '已撤回末尾一项，点击“开始转换”更新结果。';
+};
+
+$('prev').onclick = () => {
+    stop();
+    if (pos > 0) pos--;
+    render();
+};
+
+$('next').onclick = () => {
+    stop();
+    if (pos < steps.length - 1) pos++;
+    render();
+};
+
+$('first').onclick = () => {
+    stop();
+    pos = 0;
+    render();
+};
+
+/* 自动播放：每隔 speed 毫秒推进一步 */
+function tick() {
+    if (pos >= steps.length - 1) {
+        stop();
+        return;
+    }
+    pos++;
+    render();
+    timer = setTimeout(tick, Number($('speed').value));
+}
+
+$('play').onclick = () => {
+    if (timer) {
+        stop();
+        return;
+    }
+    if (pos === steps.length - 1) pos = 0;
+    render();
+    $('play').textContent = '暂停';
+    timer = setTimeout(tick, Number($('speed').value));
+};
+
+$('end').onclick = () => {
+    stop();
+    if (steps.length) {
+        pos = steps.length - 1;
+        render();
+    }
+};
+
+/* 按 F 展开/收起说明面板，Esc 收起 */
+const toggle = () => document.querySelector('aside').classList.toggle('expanded');
+$('full').onclick = toggle;
+
+document.addEventListener('keydown', e => {
+    if (['INPUT', 'SELECT'].includes(e.target.tagName)) return;
+    if (e.key.toLowerCase() === 'f') toggle();
+    if (e.key === 'Escape') document.querySelector('aside').classList.remove('expanded');
+});
+
+build();
+</script><div id="kgwrap">
+  <div class="kghead">
+    <div class="t">表达式转换 · 知识图谱<span>以《数据结构》的栈为主线 · 拖动结点可移动 · 点击看说明 · K 键开关</span></div>
+    <div class="sp"></div>
+    <div class="kglegend" id="kglegend"></div>
+    <button id="kgrelayout">重新布局</button>
+    <button id="kgclose">关闭（Esc）</button>
+  </div>
+  <div class="kgbody">
+    <svg id="kgsvg"></svg>
+    <div class="kgside" id="kgside"></div>
+  </div>
+</div>
+<script>
+/* ================= 知识图谱（以《数据结构·栈》为主线，全部手写，无外部库） ================= */
+(function () {
+    'use strict';
+
+    const NS = 'http://www.w3.org/2000/svg';
+
+    /* 分类 */
+    const CATS = {
+        core: { name: '栈（主线）',   color: '#d92d20' },
+        op:   { name: '基本操作',     color: '#3b7ddd' },
+        inst: { name: '两个栈',       color: '#0e9aa7' },
+        algo: { name: '算法阶段',     color: '#e8850f' },
+        impl: { name: '实现与特性',   color: '#289a58' },
+        app:  { name: '典型应用',     color: '#64748b' },
+        pit:  { name: '易错点',       color: '#c0223a' }
+    };
+
+    /* 知识点：[编号, 名称, 分类, 一句话说明] */
+    const RAW = [
+        ['stack',  '栈（后进先出）', 'core', '只能在栈顶插入删除的线性表，后进先出。'],
+
+        ['init',   'InitStack 初始化', 'op', 'top = -1，表示空栈。'],
+        ['push',   'Push 入栈', 'op', 'top++ 后存值。用在 4 处：左括号、运算符、操作数、组合结果入栈。'],
+        ['pop',    'Pop 出栈', 'op', '取值后 top--。用在 4 处：弹到左括号、按优先级弹、收尾弹剩余、弹两个子表达式。'],
+        ['gettop', 'GetTop 读栈顶', 'op', '只看不删。用在 2 处：比优先级、判断栈顶是不是左括号。'],
+        ['empty',  'StackEmpty 判空', 'op', '判断 top 是否为 -1。用在 2 处：弹栈前判空、括号匹配检查。'],
+
+        ['opstack','运算符栈', 'inst', '中缀转后缀用，只放运算符和左括号。'],
+        ['expstack','表达式栈', 'inst', '构造三式用，每个元素是一个子表达式。'],
+
+        ['i2p',    '中缀转后缀', 'algo', '从左到右扫描，运算符按优先级进出栈。'],
+        ['bpost',  '后缀构造三式', 'algo', '操作数入栈，遇运算符弹两个组合后再压回。'],
+        ['bpre',   '前缀构造三式', 'algo', '从右到左扫描，规则与后缀镜像。'],
+
+        ['sseq',   '顺序栈（数组）', 'impl', '一个数组加一个栈顶指针。'],
+        ['topptr', 'top 指针', 'impl', '空栈 top = -1，入栈 ++，出栈 --。'],
+        ['ouflow', '栈满与栈空', 'impl', '满了入栈叫上溢，空了出栈叫下溢。'],
+        ['lifo',   '后进先出 LIFO', 'impl', '最后入栈的最先出栈。'],
+
+        ['brace',  '括号匹配', 'app', '左括号入栈、右括号配对，扫完栈必须为空。'],
+        ['eval',   '表达式求值', 'app', '操作数入栈，遇运算符弹两个算完压回。'],
+        ['recur',  '递归与函数调用', 'app', '递归返回和函数调用现场都靠栈。'],
+
+        ['p1',     '后缀先弹右操作数', 'pit', '构造后缀式时第一次弹出的是右操作数。'],
+        ['p2',     '前缀先弹左操作数', 'pit', '前缀逆序扫描，第一次弹出的是左操作数。'],
+        ['p3',     '弹栈前必须判空', 'pit', '忘了判空就会下溢，读到负下标。'],
+        ['p4',     '括号不写入输出', 'pit', '括号只用来定界，不进后缀序列。']
+    ];
+
+    /* 关系：[起点, 终点, 关系名] */
+    const RAWLINKS = [
+        ['stack', 'init',   '基本操作'], ['stack', 'push', '基本操作'], ['stack', 'pop', '基本操作'],
+        ['stack', 'gettop', '基本操作'], ['stack', 'empty', '基本操作'],
+        ['stack', 'sseq',   '存储实现'], ['stack', 'lifo', '特性'],
+        ['sseq',  'topptr', '核心成员'], ['sseq', 'ouflow', '必须处理'],
+        ['init',  'topptr', '置 top = -1'],
+        ['push',  'lifo',   '体现'], ['pop', 'lifo', '体现'],
+        ['init',  'opstack', '用于'], ['init', 'expstack', '用于'],
+        ['push',  'opstack', '用于'], ['push', 'expstack', '用于'],
+        ['pop',   'opstack', '用于'], ['pop',  'expstack', '用于'],
+        ['gettop','opstack', '用于'], ['empty', 'opstack', '用于'],
+        ['i2p',   'opstack', '使用'], ['bpost', 'expstack', '使用'], ['bpre', 'expstack', '使用'],
+        ['stack', 'brace', '典型应用'], ['stack', 'eval', '典型应用'], ['stack', 'recur', '典型应用'],
+        ['brace', 'i2p',   '前提'], ['eval', 'i2p', '先转换'],
+        ['empty', 'p3',    '注意'],
+        ['expstack', 'p1', '易错'], ['expstack', 'p2', '易错'], ['opstack', 'p4', '易错']
+    ];
+
+    /* 估算文字宽度：汉字约 13.5px，其余约 7.5px */
+    function textW(s) {
+        let w = 0;
+        for (let i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 13.5 : 7.5;
+        return w;
+    }
+
+    const NODES = RAW.map(r => {
+        const n = { id: r[0], label: r[1], cat: r[2], desc: r[3], out: [], in: [] };
+        n.w = Math.round(textW(n.label)) + 26;
+        n.h = 28;
+        n.r = Math.sqrt(n.w * n.w + n.h * n.h) / 2;
+        return n;
+    });
+    const BY = {};
+    NODES.forEach(n => { BY[n.id] = n; });
+
+    const LINKS = RAWLINKS.map(r => ({ s: r[0], t: r[1], label: r[2], a: BY[r[0]], b: BY[r[1]] }));
+    LINKS.forEach(l => { l.a.out.push(l); l.b.in.push(l); });
+
+    /* ---------------- 力导向布局（Fruchterman-Reingold + 矩形分离） ---------------- */
+    let W = 900, H = 600;
+
+    function layout() {
+        const n = NODES.length;
+        const k = Math.sqrt(W * H / n) * 0.72;
+        let seed = 20260929;
+        const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+
+        NODES.forEach((nd, i) => {
+            const a = i / n * Math.PI * 2;
+            nd.x = W / 2 + Math.cos(a) * W * 0.34 + (rnd() - 0.5) * 30;
+            nd.y = H / 2 + Math.sin(a) * H * 0.36 + (rnd() - 0.5) * 30;
+            nd.fx = 0; nd.fy = 0;
+        });
+
+        let temp = W / 7;
+        for (let it = 0; it < 460; it++) {
+            for (let i = 0; i < n; i++) { NODES[i].fx = 0; NODES[i].fy = 0; }
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    const a = NODES[i], b = NODES[j];
+                    let vx = a.x - b.x, vy = a.y - b.y;
+                    let d = Math.sqrt(vx * vx + vy * vy) || 0.01;
+                    const f = k * k / d;
+                    vx /= d; vy /= d;
+                    a.fx += vx * f; a.fy += vy * f;
+                    b.fx -= vx * f; b.fy -= vy * f;
+                }
+            }
+            for (const l of LINKS) {
+                let vx = l.a.x - l.b.x, vy = l.a.y - l.b.y;
+                let d = Math.sqrt(vx * vx + vy * vy) || 0.01;
+                const f = d * d / k;
+                vx /= d; vy /= d;
+                l.a.fx -= vx * f; l.a.fy -= vy * f;
+                l.b.fx += vx * f; l.b.fy += vy * f;
+            }
+            for (const nd of NODES) {
+                const d = Math.sqrt(nd.fx * nd.fx + nd.fy * nd.fy) || 0.01;
+                const lim = Math.min(d, temp);
+                nd.x += nd.fx / d * lim;
+                nd.y += nd.fy / d * lim;
+                nd.x = Math.max(nd.w / 2 + 14, Math.min(W - nd.w / 2 - 14, nd.x));
+                nd.y = Math.max(nd.h / 2 + 22, Math.min(H - nd.h / 2 - 22, nd.y));
+            }
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    const a = NODES[i], b = NODES[j];
+                    const dx = b.x - a.x, dy = b.y - a.y;
+                    const needX = (a.w + b.w) / 2 + 12;
+                    const needY = (a.h + b.h) / 2 + 12;
+                    const ox = needX - Math.abs(dx), oy = needY - Math.abs(dy);
+                    if (ox > 0 && oy > 0) {
+                        if (ox / needX > oy / needY) {
+                            const s = (dx < 0 ? -1 : 1) * ox / 2;
+                            a.x -= s; b.x += s;
+                        } else {
+                            const s = (dy < 0 ? -1 : 1) * oy / 2;
+                            a.y -= s; b.y += s;
+                        }
+                    }
+                }
+            }
+            temp *= 0.985;
+        }
+    }
+
+    /* ---------------- 绘制 ---------------- */
+    const wrap = document.getElementById('kgwrap');
+    const svg = document.getElementById('kgsvg');
+    const side = document.getElementById('kgside');
+    const legend = document.getElementById('kglegend');
+
+    let elEdge = {}, elLab = {};
+    let selected = null, hovered = null;
+
+    const mk = (tag, attrs) => {
+        const e = document.createElementNS(NS, tag);
+        for (const k in attrs) e.setAttribute(k, attrs[k]);
+        return e;
+    };
+
+    function buildLegend() {
+        legend.replaceChildren();
+        for (const k in CATS) {
+            const s = document.createElement('span');
+            const i = document.createElement('i');
+            i.style.background = CATS[k].color;
+            s.append(i, document.createTextNode(CATS[k].name));
+            legend.append(s);
+        }
+    }
+
+    function draw() {
+        svg.replaceChildren();
+        elEdge = {}; elLab = {};
+
+        const gEdge = mk('g'), gLab = mk('g'), gNode = mk('g');
+        svg.append(gEdge, gLab, gNode);
+
+        LINKS.forEach((l, i) => {
+            const line = mk('line', { class: 'kgedge', stroke: '#c3cddc' });
+            const lab = mk('text', { class: 'kglabel', 'text-anchor': 'middle' });
+            lab.textContent = l.label;
+            gEdge.append(line);
+            gLab.append(lab);
+            elEdge[i] = line;
+            elLab[i] = lab;
+        });
+
+        NODES.forEach(n => {
+            const c = CATS[n.cat].color;
+            const g = mk('g', { class: 'kgnode' });
+            const rect = mk('rect', { width: n.w, height: n.h, rx: 8, ry: 8, fill: '#fff', stroke: c });
+            const tx = mk('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+            tx.textContent = n.label;
+            tx.setAttribute('fill', c);
+            if (n.cat === 'core') { rect.setAttribute('fill', c); tx.setAttribute('fill', '#fff'); }
+            g.append(rect, tx);
+            gNode.append(g);
+            n.el = g; n.elRect = rect; n.elText = tx;
+
+            g.addEventListener('mousedown', e => startDrag(e, n));
+            g.addEventListener('mouseenter', () => setHover(n.id));
+            g.addEventListener('mouseleave', () => setHover(null));
+            g.addEventListener('click', e => { e.stopPropagation(); select(n.id); });
+        });
+
+        syncPos();
+    }
+
+    function syncPos() {
+        NODES.forEach(n => {
+            n.elRect.setAttribute('x', n.x - n.w / 2);
+            n.elRect.setAttribute('y', n.y - n.h / 2);
+            n.elText.setAttribute('x', n.x);
+            n.elText.setAttribute('y', n.y + 1);
+        });
+        LINKS.forEach((l, i) => {
+            elEdge[i].setAttribute('x1', l.a.x); elEdge[i].setAttribute('y1', l.a.y);
+            elEdge[i].setAttribute('x2', l.b.x); elEdge[i].setAttribute('y2', l.b.y);
+            elLab[i].setAttribute('x', (l.a.x + l.b.x) / 2);
+            elLab[i].setAttribute('y', (l.a.y + l.b.y) / 2 - 3);
+        });
+    }
+
+    /* ---------------- 高亮 / 选中 ---------------- */
+    function refresh() {
+        const focus = hovered || selected;
+        if (!focus) {
+            NODES.forEach(n => { n.el.classList.remove('dim'); n.elRect.setAttribute('stroke-width', 1.5); });
+            LINKS.forEach((l, i) => {
+                elEdge[i].classList.remove('dim');
+                elEdge[i].setAttribute('stroke', '#c3cddc');
+                elEdge[i].setAttribute('stroke-width', 1.2);
+                elLab[i].classList.remove('dim');
+            });
+            return;
+        }
+        const node = BY[focus];
+        const keep = new Set([focus]);
+        const keepLink = new Set();
+        node.out.concat(node.in).forEach(l => {
+            keepLink.add(l);
+            keep.add(l.a.id); keep.add(l.b.id);
+        });
+        NODES.forEach(n => {
+            n.el.classList.toggle('dim', !keep.has(n.id));
+            n.elRect.setAttribute('stroke-width', n.id === focus ? 3 : 1.5);
+        });
+        LINKS.forEach((l, i) => {
+            const on = keepLink.has(l);
+            elEdge[i].classList.toggle('dim', !on);
+            elEdge[i].setAttribute('stroke', on ? CATS[node.cat].color : '#c3cddc');
+            elEdge[i].setAttribute('stroke-width', on ? 2.2 : 1.2);
+            elLab[i].classList.toggle('dim', !on);
+        });
+    }
+
+    function setHover(id) { hovered = id; refresh(); }
+
+    function select(id) {
+        selected = id;
+        const n = BY[id];
+        side.replaceChildren();
+
+        const h = document.createElement('div');
+        h.className = 'kh';
+        h.textContent = n.label;
+
+        const cat = document.createElement('span');
+        cat.className = 'kcat';
+        cat.style.background = CATS[n.cat].color;
+        cat.textContent = CATS[n.cat].name;
+
+        const d = document.createElement('div');
+        d.className = 'kd';
+        d.textContent = n.desc;
+
+        side.append(h, cat, d);
+
+        const block = (title, items) => {
+            if (!items.length) return;
+            const box = document.createElement('div');
+            box.className = 'kr';
+            const t = document.createElement('h4');
+            t.textContent = title;
+            box.append(t);
+            items.forEach(it => {
+                const row = document.createElement('div');
+                row.textContent = it.text;
+                row.onclick = () => select(it.id);
+                box.append(row);
+            });
+            side.append(box);
+        };
+
+        block('它指向 →', n.out.map(l => ({ id: l.b.id, text: l.label + ' → ' + l.b.label })));
+        block('← 指向它', n.in.map(l => ({ id: l.a.id, text: l.a.label + ' · ' + l.label })));
+
+        refresh();
+    }
+
+    /* ---------------- 拖拽 ---------------- */
+    let drag = null;
+
+    function startDrag(e, n) {
+        e.preventDefault();
+        const r = svg.getBoundingClientRect();
+        drag = { n: n, dx: e.clientX - r.left - n.x, dy: e.clientY - r.top - n.y };
+        svg.classList.add('grabbing');
+    }
+
+    svg.addEventListener('mousemove', e => {
+        if (!drag) return;
+        const r = svg.getBoundingClientRect();
+        drag.n.x = Math.max(drag.n.w / 2, Math.min(W - drag.n.w / 2, e.clientX - r.left - drag.dx));
+        drag.n.y = Math.max(drag.n.h / 2, Math.min(H - drag.n.h / 2, e.clientY - r.top - drag.dy));
+        syncPos();
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (drag) { drag = null; svg.classList.remove('grabbing'); }
+    });
+
+    function emptyHint() {
+        const d = document.createElement('div');
+        d.className = 'kempty';
+        d.textContent = '点一个结点，这里会显示它的说明和关联知识点。';
+        return d;
+    }
+
+    svg.addEventListener('click', () => { selected = null; side.replaceChildren(emptyHint()); refresh(); });
+
+    /* ---------------- 打开 / 关闭 / 尺寸 ---------------- */
+    function measure() {
+        W = svg.clientWidth || 900;
+        H = svg.clientHeight || 600;
+    }
+
+    let laid = false;
+
+    function open() {
+        wrap.classList.add('on');
+        requestAnimationFrame(() => {
+            measure();
+            if (!laid) { layout(); laid = true; }   /* 隐藏时量不到尺寸，必须等显示后再布局 */
+            draw();
+            refresh();
+        });
+    }
+
+    function close() { wrap.classList.remove('on'); }
+
+    document.getElementById('kgopen').onclick = open;
+    document.getElementById('kgclose').onclick = close;
+    document.getElementById('kgrelayout').onclick = () => { layout(); syncPos(); refresh(); };
+
+    document.addEventListener('keydown', e => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.key.toLowerCase() === 'k') {
+            wrap.classList.contains('on') ? close() : open();
+        }
+        if (e.key === 'Escape' && wrap.classList.contains('on')) close();
+    });
+
+    window.addEventListener('resize', () => {
+        if (!wrap.classList.contains('on')) return;
+        measure();
+        syncPos();
+    });
+
+    buildLegend();
+    side.append(emptyHint());
+})();
+</script>
+</body></html>

@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>汉诺塔 · 递归思路动画</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f1a'/%3E%3Crect x='14' y='48' width='36' height='6' rx='2' fill='%23f5a524'/%3E%3Crect x='30' y='14' width='4' height='36' rx='2' fill='%234f8cff'/%3E%3Crect x='12' y='20' width='12' height='7' rx='2' fill='%23f5a524'/%3E%3Crect x='20' y='32' width='18' height='7' rx='2' fill='%23ef4444'/%3E%3Crect x='16' y='40' width='26' height='7' rx='2' fill='%234f8cff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+  :root{
+    --bg:#0b0f1a;
+    --panel:#121828;
+    --panel-2:#171f31;
+    --panel-3:#1d2740;
+    --line:#28344c;
+    --line-soft:#223047;
+    --text:#e7ecf6;
+    --dim:#93a0b8;
+    --dim-2:#67748e;
+    --accent:#f5a524;
+    --accent-soft:rgba(245,165,36,.14);
+    --blue:#4f8cff;
+    --red:#ef4444;
+    --green:#7fd48a;
+    --purple:#b48ae8;
+    --orange:#e59a63;
+    --mono:"JetBrains Mono","Cascadia Code",Consolas,"Courier New",monospace;
+    --sans:"Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:14px;
+    line-height:1.55;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+  }
+  ::selection{background:rgba(245,165,36,.3)}
+
+  /* ---------- 顶栏 ---------- */
+  header{
+    display:flex;align-items:center;gap:14px;
+    padding:12px 20px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,var(--panel),var(--bg));
+    flex:none;
+  }  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand svg{flex:none}
+  .brand h1{font-size:17px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+  .brand .sub{font-size:12px;color:var(--dim);margin-top:1px;white-space:nowrap}
+  .spacer{flex:1}
+  .disk-ctl{
+    display:flex;align-items:center;gap:10px;
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:10px;padding:7px 12px;
+  }
+  .disk-ctl .lbl{font-size:12px;color:var(--dim);white-space:nowrap}
+  .disk-ctl .lbl b{color:var(--text);font-weight:700}
+  .stepper{display:flex;align-items:center;gap:2px}
+  .stepper button{
+    width:26px;height:26px;border-radius:7px;border:1px solid var(--line);
+    background:var(--panel-3);color:var(--text);font-size:15px;line-height:1;
+    cursor:pointer;transition:background .15s,border-color .15s;
+  }
+  .stepper button:hover{background:#263352;border-color:var(--blue)}
+  .stepper button:disabled{opacity:.35;cursor:not-allowed}
+  .stepper .val{
+    min-width:34px;text-align:center;font-family:var(--mono);font-weight:700;font-size:15px;
+  }
+  .moves-tag{
+    font-family:var(--mono);font-size:12px;color:var(--dim);
+    border:1px solid var(--line);border-radius:999px;padding:5px 12px;
+    background:var(--panel-2);white-space:nowrap;
+  }
+  .moves-tag b{color:var(--accent)}
+
+  /* ---------- 主体双栏 ---------- */
+  main{
+    display:flex;gap:14px;padding:14px 20px 18px;
+    flex:1;min-height:0;
+  }
+  .left{
+    flex:1 1 56%;min-width:0;
+    display:flex;flex-direction:column;gap:12px;
+    overflow-y:auto;padding-right:4px;
+  }
+  .left .card{flex:none}
+  .right{
+    flex:1 1 44%;min-width:0;
+    display:flex;flex-direction:column;
+    min-height:0;
+  }
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:var(--panel-3);border-radius:99px;border:2px solid var(--bg)}
+  ::-webkit-scrollbar-thumb:hover{background:#2d3b5c}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    overflow:hidden;
+  }
+  .card-head{
+    display:flex;align-items:center;gap:8px;
+    padding:8px 14px;
+    border-bottom:1px solid var(--line-soft);
+    background:var(--panel-2);
+    font-size:12px;color:var(--dim);
+  }
+  .card-head .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+  .card-head .t{font-weight:700;color:var(--text);font-size:12.5px;letter-spacing:.3px}
+  .card-head .hint{margin-left:auto;color:var(--dim-2);font-size:11.5px;white-space:nowrap}
+
+  /* ---------- 画布 ---------- */
+  #stageWrap{position:relative;background:var(--panel-2);}
+  canvas#stage{display:block;width:100%;height:330px}
+  .stage-label{
+    position:absolute;bottom:26px;font-family:var(--mono);font-size:12px;color:var(--dim);
+    transform:translateX(-50%);pointer-events:none;
+  }
+
+  /* ---------- 控制条 ---------- */
+  .controls{
+    display:flex;align-items:center;gap:10px;padding:10px 14px;
+    flex-wrap:wrap;
+  }
+  .ctl-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    height:34px;padding:0 14px;
+    border-radius:9px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--text);
+    font-size:13px;font-weight:500;cursor:pointer;
+    transition:background .15s,border-color .15s,transform .1s;
+    white-space:nowrap;
+  }
+  .ctl-btn:hover{background:var(--panel-3);border-color:var(--blue)}
+  .ctl-btn:active{transform:scale(.97)}
+  .ctl-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  .ctl-btn.primary{background:var(--accent-soft);border-color:rgba(245,165,36,.45);color:var(--accent)}
+  .ctl-btn.primary:hover{background:rgba(245,165,36,.22);border-color:var(--accent)}
+  .ctl-btn svg{flex:none}
+  .step-pos{
+    font-family:var(--mono);font-size:13px;color:var(--dim);
+    margin-left:2px;white-space:nowrap;
+  }
+  .step-pos b{color:var(--accent);font-size:14px}
+  .speed-ctl{display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
+  .speed-ctl .lbl{font-size:12px;color:var(--dim)}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:110px;height:4px;border-radius:99px;
+    background:var(--panel-3);outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:14px;height:14px;border-radius:50%;
+    background:var(--accent);border:2px solid #0b0f1a;cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:12px;height:12px;border-radius:50%;
+    background:var(--accent);border:2px solid #0b0f1a;cursor:pointer;
+  }
+
+  /* ---------- 调用路径 ---------- */
+  .path-box{padding:10px 14px}
+  .path-line{
+    display:flex;align-items:center;gap:4px;flex-wrap:wrap;
+    font-family:var(--mono);font-size:12px;
+  }
+  .path-line .chip{
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:7px;padding:3px 8px;color:var(--dim);white-space:nowrap;
+  }
+  .path-line .chip.on{background:var(--accent-soft);border-color:rgba(245,165,36,.5);color:var(--accent);font-weight:700}
+  .path-line .arrow{color:var(--dim-2)}
+  .path-line .empty{color:var(--dim-2);font-style:normal}
+
+  /* ---------- 递归树 ---------- */
+  #treeWrap{position:relative;min-height:176px;background:var(--panel-2)}
+  svg#tree{display:block;width:100%;height:176px}
+  #tree .link{stroke:#31405f;stroke-width:1.2;fill:none}
+  #tree .node circle{fill:var(--panel-3);stroke:var(--line);stroke-width:1.4;cursor:pointer;transition:fill .15s,stroke .15s}
+  #tree .node:hover circle{stroke:var(--blue)}
+  #tree .node text{fill:var(--dim);font-family:var(--mono);font-size:10px;text-anchor:middle;pointer-events:none}
+  #tree .node .mv{fill:var(--dim-2);font-size:8.5px;text-anchor:middle;pointer-events:none}
+  #tree .node.done circle{fill:#1d2a45;stroke:var(--line)}
+  #tree .node.ctx circle{stroke:var(--blue);stroke-width:2}
+  #tree .node.cur circle{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4}
+  #tree .node.cur text{fill:var(--accent);font-weight:700}
+  #tree .node.cur .mv{fill:var(--accent)}
+  .tree-tip{position:absolute;right:10px;top:8px;font-size:11px;color:var(--dim-2)}
+
+  /* ---------- 控制台 ---------- */
+  .console{padding:0}
+  .console pre{
+    font-family:var(--mono);font-size:12.5px;line-height:1.75;
+    padding:10px 14px;overflow-x:auto;color:var(--green);
+    background:var(--panel-2);
+    max-height:150px;overflow-y:auto;
+  }
+  .console pre .dim-line{color:var(--dim-2)}
+  .console pre .tot{color:var(--accent);font-weight:700}
+
+  /* ---------- 代码面板 ---------- */
+  .code-frame{flex:1;display:flex;flex-direction:column;min-height:0}
+  .code-head{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 14px;border-bottom:1px solid var(--line-soft);
+    background:var(--panel-2);
+  }
+  .code-head .fname{font-family:var(--mono);font-size:12.5px;color:var(--text)}
+  .code-head .badge{
+    font-size:10.5px;color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:1px 7px;background:var(--panel-3);
+  }
+  .code-head .total-note{
+    margin-left:auto;font-size:11.5px;color:var(--dim-2);white-space:nowrap;
+  }
+  .code-body{flex:1;overflow:auto;min-height:0;background:var(--panel-2)}
+  .code-body pre{
+    font-family:var(--mono);font-size:13px;line-height:1.7;
+    padding:12px 0 20px;min-width:100%;
+  }
+  .ln{
+    display:flex;padding-right:18px;
+    transition:background .18s;
+    border-left:3px solid transparent;
+  }
+  .ln .no{
+    width:48px;flex:none;text-align:right;padding-right:14px;
+    color:var(--dim-2);user-select:none;font-size:12px;
+  }
+  .ln .code{white-space:pre;padding-right:12px}
+  .ln.ctx{background:rgba(79,140,255,.09);border-left-color:rgba(79,140,255,.65)}
+  .ln.ctx .no{color:var(--blue)}
+  .ln.hl{background:var(--accent-soft);border-left-color:var(--accent)}
+  .ln.hl .no{color:var(--accent);font-weight:700}
+  .ln.hl .code{color:#fff}
+  .ln.cur-line{background:rgba(245,165,36,.16);border-left-color:var(--accent)}
+  .ln.cur-line .no{color:var(--accent)}
+
+  /* 语法高亮 */
+  .kw{color:#7c9dff}.fn{color:#56c8d8}.str{color:#9fce7c}
+  .num{color:#e5a06b}.pp{color:#7c9dff}.var{color:#d3a4f0}
+  .c{color:#5f6d8c;font-style:italic}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:1020px){
+    body{display:block;height:auto;overflow:visible}
+    main{flex:none;flex-direction:column;height:auto;overflow:visible;padding-bottom:24px}
+    .right{min-height:520px}
+    canvas#stage{height:280px}
+  }
+  @media (max-width:640px){
+    header{flex-wrap:wrap;padding:10px 14px}
+    .brand h1{font-size:15px}
+    .moves-tag{display:none}
+    .speed-ctl{margin-left:0}
+    main{padding:12px}
+    .step-pos{order:99;width:100%}
+    .ctl-btn{min-height:44px;font-size:14px}
+    .stepper button{width:32px;height:32px;font-size:17px}
+    .card-head{font-size:13px}
+    .card-head .hint{font-size:12.5px}
+    .path-line{font-size:13px}
+    .step-pos{font-size:14px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶栏 ===== -->
+<header>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="8" y="52" width="48" height="7" rx="3" fill="#28344c"/>
+      <rect x="30" y="14" width="4" height="40" rx="2" fill="#4f8cff"/>
+      <rect x="8" y="30" width="16" height="8" rx="2" fill="#f5a524"/>
+      <rect x="15" y="40" width="28" height="8" rx="2" fill="#ef4444"/>
+      <rect x="11" y="19" width="10" height="8" rx="2" fill="#7fd48a"/>
+    </svg>
+    <div>
+      <h1>汉诺塔 · 递归思路动画</h1>
+      <div class="sub">Tower of Hanoi — 与 C 代码逐行同步</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="disk-ctl">
+    <span class="lbl">圆盘数</span>
+    <div class="stepper">
+      <button id="decD" aria-label="减少圆盘" title="减少圆盘">-</button>
+      <span class="val" id="diskVal">4</span>
+      <button id="incD" aria-label="增加圆盘" title="增加圆盘">+</button>
+    </div>
+  </div>
+  <div class="moves-tag" id="movesTag">总移动 <b>15</b> 次</div>
+</header>
+
+<!-- ===== 主体 ===== -->
+<main>
+  <!-- 左：思路动画 -->
+  <section class="left">
+    <div class="card">
+      <div class="card-head">
+        <span class="dot"></span>
+        <span class="t">圆盘移动动画</span>
+        <span class="hint">最小盘每次必动 · 三步循环</span>
+      </div>
+      <div id="stageWrap">
+        <canvas id="stage"></canvas>
+        <span class="stage-label" id="lblA" style="left:22%">A</span>
+        <span class="stage-label" id="lblB" style="left:50%">B</span>
+        <span class="stage-label" id="lblC" style="left:78%">C</span>
+      </div>
+      <div class="controls">
+        <button class="ctl-btn" id="btnPrev" title="上一步（←）">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14l-11-7z"/></svg>
+          上一步
+        </button>
+        <button class="ctl-btn primary" id="btnPlay" title="播放 / 暂停（空格）">
+          <svg id="icPlay" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>
+          <span id="btnPlayTxt">播放</span>
+        </button>
+        <button class="ctl-btn" id="btnNext" title="下一步（→）">
+          下一步
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+        </button>
+        <button class="ctl-btn" id="btnReset" title="重置">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/></svg>
+          重置
+        </button>
+        <span class="step-pos">第 <b id="curStep">0</b> / <span id="totStep">15</span> 步</span>
+        <div class="speed-ctl">
+          <span class="lbl">速度</span>
+          <input type="range" id="speed" min="0.5" max="2.5" step="0.1" value="1" aria-label="播放速度">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="dot" style="background:var(--blue)"></span>
+        <span class="t">当前递归调用路径</span>
+        <span class="hint">正在执行的 Hanoi 调用链</span>
+      </div>
+      <div class="path-box">
+        <div class="path-line" id="pathLine">
+          <span class="empty">点击「播放」开始演示递归过程</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="dot" style="background:var(--purple)"></span>
+        <span class="t">递归树</span>
+        <span class="hint">节点 = 一次移动 · 中序遍历 = 移动顺序</span>
+      </div>
+      <div id="treeWrap">
+        <svg id="tree"></svg>
+        <span class="tree-tip">点击节点可跳转到对应步骤</span>
+      </div>
+    </div>
+
+    <div class="card console-card">
+      <div class="card-head">
+        <span class="dot" style="background:var(--green)"></span>
+        <span class="t">运行输出（printf）</span>
+        <span class="hint">模拟终端 stdout</span>
+      </div>
+      <div class="console">
+        <pre id="consoleOut"><span class="dim-line">$ ./hanoi
+</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：C 代码 -->
+  <section class="right">
+    <div class="card code-frame">
+      <div class="code-head">
+        <span class="fname">汉诺塔代码.cpp</span>
+        <span class="badge">C</span>
+        <span class="total-note" id="codeNote">num = 4 → 2<sup>4</sup>-1 = 15 步</span>
+      </div>
+      <div class="code-body">
+        <pre id="codeView"><!-- 代码行由 JS 生成 --></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 数据：C 源码（与用户代码逐字一致） ================= */
+  const SRC = [
+    '',
+    '#include <stdio.h>',
+    '',
+    'void Hanoi(int n, char A, char B, char C, int *cnt)',
+    '{',
+    '    if(n == 1)',
+    '    {',
+    '        printf("move top disk from peg %c to peg %c\\n", A, C);',
+    '        (*cnt)++;',
+    '    }',
+    '    else',
+    '    {',
+    '        Hanoi(n-1, A, C, B, cnt);',
+    '        printf("move top disk from peg %c to peg %c\\n", A, C);',
+    '        (*cnt)++;',
+    '        Hanoi(n-1, B, A, C, cnt);',
+    '    }',
+    '}',
+    '',
+    'int main(void)',
+    '{',
+    '    int num = 4;',
+    '    int total = 0;',
+    "    Hanoi(num, 'A', 'B', 'C', &total);",
+    '    printf("\\n总共移动了%d 次\\n", total);',
+    '    return 0;',
+    '}'
+  ];
+
+  /* ---------- 语法高亮（微型 tokenizer） ---------- */
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function tokenize(src){
+    const re = /\/\/[^\n]*|#[^\n]*|"[^"]*"|'[^']*'|\b(void|int|char|if|else|return)\b|\b\d+\b|\b[A-Za-z_]\w*(?=\s*\()/g;
+    let out = '', last = 0, m;
+    while((m = re.exec(src))){
+      if(m.index > last) out += esc(src.slice(last, m.index));
+      const t = m[0];
+      if(t.startsWith('//')) out += '<span class="c">'+esc(t)+'</span>';
+      else if(t.startsWith('#')) out += '<span class="pp">'+esc(t)+'</span>';
+      else if(t.startsWith('"') || t.startsWith("'")) out += '<span class="str">'+esc(t)+'</span>';
+      else if(/^(void|int|char|if|else|return)$/.test(t)) out += '<span class="kw">'+t+'</span>';
+      else if(/^\d+$/.test(t)) out += '<span class="num">'+t+'</span>';
+      else out += '<span class="fn">'+t+'</span>';
+      last = m.index + t.length;
+    }
+    if(last < src.length) out += esc(src.slice(last));
+    return out;
+  }
+
+  /* ================= DOM ================= */
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), ctx2d = stage.getContext('2d');
+  const treeSvg = $('tree');
+  const codeBody = $('codeView').parentElement;
+  const lineEls = [];
+
+  /* ================= 全局状态 ================= */
+  const P = {A:0, B:1, C:2};
+  const DISK_COLORS = ['#f5a524','#ef4444','#4f8cff','#7fd48a','#b48ae8'];
+  const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const S = {
+    n: 4, moves: [], nodes: [], root: null, snaps: [], M: 0,
+    m: 0, playing: false, anim: null, speed: 1
+  };
+
+  /* ================= 汉诺塔生成：递归树 + 移动序列（中序 = 执行序） ================= */
+  function build(n){
+    S.moves = []; S.nodes = [];
+    S.root = buildNode(n, 'A', 'B', 'C', 0, null, []);
+    S.moves.forEach((mv, i) => { mv.idx = i; mv.node.moveIdx = i; });
+    S.M = S.moves.length;
+
+    // 快照：snaps[i] = 第 i 步完成后的柱子状态（bottom→top）
+    S.snaps = [ [[], [], []] ];
+    for(let i = n; i >= 1; i--) S.snaps[0][0].push(i);
+    for(let i = 0; i < S.M; i++){
+      const prev = S.snaps[i].map(a => a.slice());
+      const mv = S.moves[i];
+      const d = prev[P[mv.from]].pop();
+      prev[P[mv.to]].push(d);
+      S.snaps.push(prev);
+    }
+  }
+  function buildNode(n, from, via, to, depth, ctxLine, path){
+    const sig = 'Hanoi(' + n + ', ' + from + ', ' + via + ', ' + to + ')';
+    const node = {
+      n, from, via, to, depth, ctxLine,
+      path: path.concat(sig),
+      parent: null, left: null, right: null, moveIdx: null, move: null
+    };
+    S.nodes.push(node);
+    if(n === 1){
+      const mv = { from, to, n, depth, ctxLine, hlLine: 8, node, path: node.path };
+      node.move = mv;
+      S.moves.push(mv);
+    } else {
+      node.left = buildNode(n-1, from, to, via, depth+1, 13, node.path);
+      node.left.parent = node;
+      const mid = { from, to, n, depth, ctxLine, hlLine: 14, node, path: node.path };
+      node.move = mid;
+      S.moves.push(mid);
+      node.right = buildNode(n-1, via, from, to, depth+1, 16, node.path);
+      node.right.parent = node;
+    }
+    return node;
+  }
+
+  /* ================= 代码面板渲染 ================= */
+  function renderCode(){
+    const pre = $('codeView');
+    pre.innerHTML = SRC.map((ln, i) =>
+      '<div class="ln" data-line="' + (i+1) + '"><span class="no">' + (i+1) + '</span><span class="code">' + tokenize(ln) + '</span></div>'
+    ).join('');
+    lineEls.length = 0;
+    pre.querySelectorAll('.ln').forEach(el => lineEls.push(el));
+  }
+
+  /* ================= 画布几何 ================= */
+  const DH = 26, PEG_H = 208, BASE_Y_OFF = 36;
+  function pegX(i, W){ return W * [0.22, 0.5, 0.78][i]; }
+  function baseY(H){ return H - BASE_Y_OFF; }
+  function pegTopY(H){ return baseY(H) - PEG_H; }
+  function diskW(size, n){
+    const minW = 46, maxW = 118;
+    return n === 1 ? minW : minW + (size - 1) * (maxW - minW) / (n - 1);
+  }
+  function slotY(slot, H){ return baseY(H) - 4 - DH * (slot + 1) + 2; }
+  function liftY(H){ return pegTopY(H) - 30; }
+
+  function resizeCanvas(){
+    const W = stage.clientWidth, H = 330, dpr = window.devicePixelRatio || 1;
+    stage.width = Math.round(W * dpr);
+    stage.height = Math.round(H * dpr);
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  /* ================= 绘制 ================= */
+  function roundRect(c, x, y, w, h, r){
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  function drawDisk(c, size, x, y, n){
+    const w = diskW(size, n), h = DH - 3;
+    const col = DISK_COLORS[size - 1] || DISK_COLORS[0];
+    roundRect(c, x - w/2, y, w, h, 5);
+    c.fillStyle = col;
+    c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.28)';
+    c.lineWidth = 1;
+    c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.14)';
+    roundRect(c, x - w/2, y, w, h * .38, 5);
+    c.fill();
+  }
+  function draw(){
+    const W = stage.clientWidth, H = 330;
+    ctx2d.clearRect(0, 0, W, H);
+
+    // 底板与柱子
+    ctx2d.fillStyle = '#2c3a58';
+    roundRect(ctx2d, 10, baseY(H) - 3, W - 20, 7, 3);
+    ctx2d.fill();
+    ctx2d.fillStyle = '#3d4d73';
+    for(let i = 0; i < 3; i++){
+      roundRect(ctx2d, pegX(i, W) - 3.5, pegTopY(H), 7, PEG_H, 3.5);
+      ctx2d.fill();
+    }
+
+    const state = S.anim ? S.anim.cur : S.snaps[S.m];
+    for(let i = 0; i < 3; i++){
+      const stk = state[i];
+      for(let j = 0; j < stk.length; j++){
+        drawDisk(ctx2d, stk[j], pegX(i, W), slotY(j, H), S.n);
+      }
+    }
+
+    // 移动中的圆盘
+    if(S.anim){
+      const a = S.anim;
+      const tL = 0.34 / S.speed, tT = 0.44 / S.speed, tD = 0.34 / S.speed;
+      const p = a.t;
+      let x, y;
+      const x0 = pegX(a.fi, W), x1 = pegX(a.ti, W);
+      const y0 = slotY(a.fromSlot, H), y1 = slotY(a.targetSlot, H), yL = liftY(H);
+      if(p < tL){
+        const k = p / tL;
+        x = x0; y = y0 + (yL - y0) * k;
+      } else if(p < tL + tT){
+        const k = (p - tL) / tT;
+        const e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k+2, 2)/2;
+        x = x0 + (x1 - x0) * e; y = yL;
+      } else {
+        const k = (p - tL - tT) / tD;
+        x = x1; y = yL + (y1 - yL) * (1 - Math.pow(1-k, 2));
+      }
+      drawDisk(ctx2d, a.disk, x, y, S.n);
+    }
+  }
+
+  /* ================= 动画与步进 ================= */
+  function startMove(i){
+    const mv = S.moves[i];
+    const fi = P[mv.from], ti = P[mv.to];
+    const cur = S.snaps[S.m].map(a => a.slice());
+    const disk = cur[fi].pop();
+    S.anim = {
+      mvIdx: i, disk, fi, ti,
+      fromSlot: S.snaps[S.m][fi].length - 1,
+      targetSlot: cur[ti].length,
+      t0: performance.now(),
+      t: 0,
+      dur: (0.34 + 0.44 + 0.34) / S.speed,
+      cur: cur
+    };
+  }
+  function finishMove(){
+    if(!S.anim) return;
+    const a = S.anim;
+    a.cur[a.ti].push(a.disk);
+    S.snaps[S.m + 1] = a.cur;
+    S.m++;
+    S.anim = null;
+    syncUI();
+  }
+  function commitNow(){ if(S.anim) finishMove(); }
+  function stepForward(){
+    if(S.playing || S.m >= S.M) return;
+    if(RM){ S.m++; syncUI(); return; }
+    startMove(S.m);
+  }
+  function stepBack(){
+    commitNow();
+    if(S.m > 0){ S.m--; syncUI(); }
+  }
+  function jumpTo(k){
+    commitNow();
+    S.playing = false;
+    updatePlayBtn();
+    S.m = Math.max(0, Math.min(S.M, k));
+    syncUI();
+  }
+  function reset(){
+    commitNow();
+    S.playing = false;
+    updatePlayBtn();
+    S.m = 0;
+    syncUI();
+  }
+  function togglePlay(){
+    commitNow();
+    if(S.m >= S.M){ S.m = 0; syncUI(); }
+    S.playing = !S.playing;
+    updatePlayBtn();
+    lastFin = performance.now();
+  }
+  let lastFin = 0;
+  const holdDur = () => 0.3 / S.speed;
+
+  function loop(now){
+    requestAnimationFrame(loop);
+    if(S.playing && !S.anim && S.m < S.M){
+      if(RM){
+        if(now - lastFin >= holdDur() * 1000){ S.m++; syncUI(); lastFin = now; }
+      } else if(now - lastFin >= holdDur() * 1000){
+        startMove(S.m);
+      }
+    }
+    if(S.anim){
+      const a = S.anim;
+      a.t = (now - a.t0) / 1000;
+      if(a.t >= a.dur){ finishMove(); lastFin = now; }
+    }
+    draw();
+  }
+
+  /* ================= 递归树 SVG ================= */
+  function layoutTree(){
+    const w = treeSvg.clientWidth || 600;
+    const leaves = S.nodes.filter(n => n.n === 1);
+    const pad = 34;
+    leaves.forEach((lf, li) => {
+      lf._x = leaves.length === 1 ? w / 2 : pad + (w - pad * 2) * li / (leaves.length - 1);
+    });
+    (function post(n){
+      if(n.left){ post(n.left); post(n.right); n._x = (n.left._x + n.right._x) / 2; }
+      else n._x = n._x;
+    })(S.root);
+    S.nodes.forEach(n => { n._y = 24 + n.depth * 36; });
+    return w;
+  }
+  function renderTree(){
+    const w = layoutTree();
+    const h = 176;
+    treeSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+
+    const mv = S.m > 0 ? S.moves[S.m - 1] : null;
+    const ctxSet = new Set();
+    if(mv){
+      let p = mv.node.parent;
+      while(p){ ctxSet.add(p); p = p.parent; }
+    }
+
+    let s = '';
+    for(const n of S.nodes){
+      if(n.left) s += '<line class="link" x1="' + n._x + '" y1="' + (n._y + 12) + '" x2="' + n.left._x + '" y2="' + (n.left._y - 12) + '"/>';
+      if(n.right) s += '<line class="link" x1="' + n._x + '" y1="' + (n._y + 12) + '" x2="' + n.right._x + '" y2="' + (n.right._y - 12) + '"/>';
+    }
+    for(const n of S.nodes){
+      let cls = '';
+      if(mv && n.moveIdx === S.m - 1) cls = 'cur';
+      else if(ctxSet.has(n)) cls = 'ctx';
+      else if(n.moveIdx < S.m) cls = 'done';
+      s += '<g class="node ' + cls + '" data-idx="' + n.moveIdx + '">' +
+           '<circle cx="' + n._x + '" cy="' + n._y + '" r="12"/>' +
+           '<text x="' + n._x + '" y="' + (n._y + 3.5) + '" class="lbl">H' + n.n + '</text>' +
+           '<text x="' + n._x + '" y="' + (n._y + 22) + '" class="mv">' + n.from + '→' + n.to + '</text>' +
+           '</g>';
+    }
+    treeSvg.innerHTML = s;
+    treeSvg.querySelectorAll('.node').forEach(g => {
+      g.addEventListener('click', () => {
+        const idx = parseInt(g.dataset.idx, 10);
+        if(!isNaN(idx)) jumpTo(idx + 1);
+      });
+    });
+  }
+
+  /* ================= UI 同步 ================= */
+  function updatePlayBtn(){
+    const on = S.playing;
+    $('btnPlayTxt').textContent = on ? '暂停' : '播放';
+    $('icPlay').innerHTML = on
+      ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>'
+      : '<path d="M7 4l13 8-13 8z"/>';
+  }
+  function syncUI(){
+    $('curStep').textContent = S.m;
+    $('btnPrev').disabled = S.m === 0;
+    $('btnNext').disabled = S.m >= S.M;
+
+    // 代码高亮
+    lineEls.forEach(el => el.classList.remove('hl', 'ctx', 'cur-line'));
+    const mv = S.m > 0 ? S.moves[S.m - 1] : null;
+    if(mv){
+      lineEls[mv.hlLine - 1].classList.add('hl');
+      if(mv.ctxLine) lineEls[mv.ctxLine - 1].classList.add('ctx');
+    }
+    if(S.m === S.M) lineEls[24].classList.add('cur-line');
+    const hlEl = mv ? lineEls[mv.hlLine - 1] : (S.m === S.M ? lineEls[24] : null);
+    if(hlEl) hlEl.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' });
+
+    // 调用路径
+    const pathLine = $('pathLine');
+    if(mv){
+      pathLine.innerHTML = mv.node.path.map((sig, i, arr) =>
+        '<span class="chip' + (i === arr.length - 1 ? ' on' : '') + '">' + sig + '</span>'
+      ).join('<span class="arrow">→</span>');
+    } else {
+      pathLine.innerHTML = '<span class="empty">点击「播放」开始演示递归过程</span>';
+    }
+
+    // 控制台
+    const con = $('consoleOut');
+    let html = '<span class="dim-line">$ ./hanoi\n</span>';
+    for(let i = 0; i < S.m; i++){
+      const m2 = S.moves[i];
+      html += 'move top disk from peg ' + m2.from + ' to peg ' + m2.to + '\n';
+    }
+    if(S.m === S.M) html += '<span class="tot">\n总共移动了' + S.M + ' 次</span>';
+    con.innerHTML = html;
+    con.scrollTop = con.scrollHeight;
+
+    renderTree();
+    draw();
+  }
+
+  /* ================= 圆盘数切换 ================= */
+  function setN(n){
+    if(n < 1 || n > 5 || n === S.n) return;
+    commitNow();
+    S.playing = false;
+    updatePlayBtn();
+    S.n = n;
+    build(n);
+    S.m = 0;
+    $('diskVal').textContent = n;
+    $('movesTag').innerHTML = '总移动 <b>' + S.M + '</b> 次';
+    $('codeNote').innerHTML = 'num = ' + n + ' → 2<sup>' + n + '</sup>-1 = ' + S.M + ' 步';
+    syncUI();
+  }
+
+  /* ================= 键盘 ================= */
+  document.addEventListener('keydown', e => {
+    if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+    else if(e.code === 'ArrowLeft'){ e.preventDefault(); stepBack(); }
+    else if(e.code === 'ArrowRight'){ e.preventDefault(); stepForward(); }
+  });
+
+  /* ================= 事件绑定 ================= */
+  $('btnPrev').addEventListener('click', stepBack);
+  $('btnNext').addEventListener('click', stepForward);
+  $('btnPlay').addEventListener('click', togglePlay);
+  $('btnReset').addEventListener('click', reset);
+  $('incD').addEventListener('click', () => setN(S.n + 1));
+  $('decD').addEventListener('click', () => setN(S.n - 1));
+  $('speed').addEventListener('input', e => { S.speed = parseFloat(e.target.value); });
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { resizeCanvas(); renderTree(); }, 120);
+  });
+
+  /* ================= 启动 ================= */
+  renderCode();
+  build(4);
+  S.m = 0;
+  $('diskVal').textContent = 4;
+  $('movesTag').innerHTML = '总移动 <b>15</b> 次';
+  $('codeNote').innerHTML = 'num = 4 → 2<sup>4</sup>-1 = 15 步';
+  resizeCanvas();
+  syncUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

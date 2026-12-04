@@ -1,0 +1,12 @@
+{
+  "slug": "ch03-maze",
+  "demos": [
+    "Q-learning 走迷宫：强化学习动画.html",
+    "迷宫搜索动画.html"
+  ],
+  "pptx": "栈的应用：迷宫寻路——DFS 回溯与 Q-learning 强化学习.pptx",
+  "codes": [
+    "maze_qlearning.py",
+    "迷宫问题.cpp"
+  ]
+}

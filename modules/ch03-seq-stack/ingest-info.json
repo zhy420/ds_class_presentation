@@ -1,0 +1,11 @@
+{
+  "slug": "ch03-seq-stack",
+  "demos": [
+    "顺序栈的插入与删除.html",
+    "顺序栈知识图谱.html"
+  ],
+  "pptx": "顺序栈的插入与删除.pptx",
+  "codes": [
+    "顺序栈的插入与删除.cpp"
+  ]
+}

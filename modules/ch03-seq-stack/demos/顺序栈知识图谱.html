@@ -1,0 +1,1566 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="顺序栈知识图谱：以 C 实现为主线，把 LIFO、结构定义、初始化、判空判满、入栈、出栈、取栈顶、打印与内存安全串成一张可交互的知识网络。">
+<title>顺序栈 · 知识图谱</title>
+<link rel="preconnect" href="https://miaoda.feishu.cn">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#E8EEF2;
+  --surface:#FFFFFF;
+  --ink:#14212B;
+  --ink-2:#22333F;
+  --muted:#5C6F7E;
+  --muted-2:#8496A3;
+  --line:#D6E0E7;
+  --line-2:#E4EBF0;
+  --accent:#0E7490;
+  --accent-deep:#0B4152;
+  --accent-soft:#E1F0F4;
+  --amber:#B45309;
+  --red:#DC2626;
+  --code-bg:#0D1B24;
+  --sh-s:0 1px 2px rgba(20,33,43,.06),0 2px 6px rgba(20,33,43,.05);
+  --sh-m:0 2px 6px rgba(20,33,43,.07),0 14px 34px rgba(20,33,43,.10);
+  --sh-l:0 4px 12px rgba(20,33,43,.08),0 24px 60px rgba(20,33,43,.14);
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;max-width:100vw;overflow:hidden}
+body{
+  margin:0;
+  font-family:"Noto Sans SC",system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink);
+  line-height:1.55;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(1100px 560px at 16% -12%, #FFFFFF 0%, rgba(255,255,255,0) 62%),
+    radial-gradient(circle at 1px 1px, #CBD7DF 1px, transparent 1.15px) 0 0/24px 24px,
+    linear-gradient(180deg,#EFF4F7 0%,#E5EDF1 100%);
+}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::selection{background:rgba(14,116,144,.18)}
+
+/* ============ 框架 ============ */
+.app{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100vh;height:100dvh;max-width:100vw;overflow:hidden}
+
+/* ---- 顶栏 ---- */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:12px 22px;
+  background:rgba(255,255,255,.82);
+  backdrop-filter:blur(16px) saturate(1.1);
+  -webkit-backdrop-filter:blur(16px) saturate(1.1);
+  border-bottom:1px solid var(--line);
+  z-index:20;
+}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.logo{
+  width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(145deg,#12819F 0%,#0B4152 100%);
+  box-shadow:0 4px 12px rgba(11,65,82,.28), inset 0 1px 0 rgba(255,255,255,.22);
+}
+.logo svg{width:23px;height:23px}
+.brand h1{margin:0;font-size:19.5px;font-weight:900;letter-spacing:.01em;line-height:1.25;white-space:nowrap}
+.brand h1 em{font-style:normal;color:var(--accent)}
+.brand .sub{margin:2px 0 0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .sub i{font-style:normal;color:#B6C4CE;margin:0 3px}
+.top-actions{display:flex;align-items:center;gap:14px;flex:none}
+.stats{display:flex;align-items:center;gap:9px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.stats b{font-size:13.5px;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+.stats .sep{width:1px;height:12px;background:var(--line)}
+.badge{
+  display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;
+  border:1px solid rgba(14,116,144,.35);background:var(--accent-soft);color:var(--accent);
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
+.badge .pulse{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 rgba(14,116,144,.5);animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(14,116,144,.45)}70%{box-shadow:0 0 0 7px rgba(14,116,144,0)}100%{box-shadow:0 0 0 0 rgba(14,116,144,0)}}
+
+/* ---- 工具条 ---- */
+.toolbar{
+  min-width:0;display:flex;align-items:center;gap:14px;padding:9px 22px;
+  background:rgba(255,255,255,.62);border-bottom:1px solid var(--line);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  z-index:19;min-width:0;
+}
+.search{
+  position:relative;display:flex;align-items:center;flex:none;width:274px;height:34px;
+  background:#fff;border:1px solid var(--line);border-radius:10px;
+  transition:border-color .16s,box-shadow .16s;
+}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(14,116,144,.13)}
+.search svg{position:absolute;left:10px;width:14px;height:14px;color:var(--muted-2);pointer-events:none}
+.search input{
+  flex:1;height:100%;border:0;background:transparent;outline:none;padding:0 34px 0 30px;
+  font-size:12.5px;color:var(--ink);min-width:0;
+}
+.search input::placeholder{color:var(--muted-2)}
+.search input::-webkit-search-cancel-button{display:none}
+.search kbd{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  font:500 10px/1 "JetBrains Mono",monospace;color:var(--muted-2);
+  border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:3px 5px;background:#F8FAFB;
+}
+.chips{display:flex;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;flex:1;min-width:0;scrollbar-width:none;padding:2px 0}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  --c:#888;--cs:#f3f3f3;
+  display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;flex:none;
+  border-radius:999px;border:1px solid var(--line);background:#fff;color:#41545F;
+  font-size:11.5px;cursor:pointer;white-space:nowrap;transition:background .16s,border-color .16s,color .16s,transform .1s;
+}
+.chip:hover{border-color:var(--c);color:var(--ink)}
+.chip:active{transform:translateY(1px)}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.chip.on{background:var(--cs);border-color:var(--c);color:var(--ink);font-weight:700;box-shadow:inset 0 0 0 1px var(--c)}
+.chip.all{--c:#5C6F7E;--cs:#EEF3F6}
+.tools{display:flex;align-items:center;gap:7px;flex:none}
+.tbtn{
+  height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#fff;
+  font-size:12px;font-weight:600;color:#33454F;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:6px;transition:.16s;
+}
+.tbtn:hover{border-color:var(--accent);color:var(--accent);background:#FBFDFE}
+.tbtn:active{transform:translateY(1px)}
+.tbtn.demo{background:#F2F9FB;border-color:rgba(14,116,144,.35);color:var(--accent)}
+.tbtn.demo:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.tbtn.demo.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tbtn.primary:hover{background:#0B6178;color:#fff}
+.vsep{width:1px;height:18px;background:var(--line);margin:0 2px}
+
+/* ---- 画布 ---- */
+.stage{position:relative;min-height:0;overflow:hidden}
+#graph{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
+#graph.dragging{cursor:grabbing}
+#graph:active{cursor:grabbing}
+
+/* 边 */
+.edge{fill:none;stroke-linecap:round;transition:opacity .22s ease,stroke-width .18s ease}
+.e-root{opacity:.55;stroke-width:2.1}
+.e-tree{opacity:.44;stroke-width:1.4}
+.e-cross{opacity:0;stroke-dasharray:4 5;stroke-width:1.1}
+.e-cross.show{opacity:.75}
+.edge.off{opacity:0}
+.edge.dim{opacity:.09}
+.edge.soft{opacity:.2}
+.edge.hl{opacity:1;stroke-width:2.2}.edge.selh{opacity:1;stroke-width:1.8}
+#pg{pointer-events:none}
+.flow{fill:none;stroke:#0E7490;stroke-width:2.4;stroke-dasharray:7 9;stroke-linecap:round;animation:dash 1.15s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-16}}
+
+/* 节点 */
+.node{cursor:pointer;transition:opacity .24s ease}
+.node.dim{opacity:.42}
+.node.soft{opacity:.6}
+.node.hit .card{stroke:var(--c);stroke-width:2}
+.node.hit .lbl{font-weight:700}
+.node.path{opacity:1}
+.node.off{opacity:0;pointer-events:none}
+.n-scale{transform-box:fill-box;transform-origin:center;transition:transform .3s cubic-bezier(.2,.8,.35,1)}
+.node.off .n-scale{transform:scale(.84)}
+.card{transition:stroke .18s,stroke-width .18s,fill .18s,filter .2s}
+.leaf .card{fill:#fff;stroke:#D6E0E7;stroke-width:1}
+.leaf:hover .card{stroke:var(--c);stroke-width:1.7}
+.leaf.sel .card{stroke:var(--c);stroke-width:2;filter:drop-shadow(0 2px 6px rgba(20,33,43,.12))}
+.leaf .lbl{font-size:11.5px;font-weight:500;fill:#243440;letter-spacing:.005em}
+.leaf .dot{opacity:.85}
+.branch .card{fill:#fff;stroke:var(--cs2);stroke-width:1.5;filter:drop-shadow(0 1px 2px rgba(20,33,43,.06))}
+.branch:hover .card{stroke:var(--c);stroke-width:2;filter:drop-shadow(0 4px 12px rgba(20,33,43,.14))}
+.branch.sel .card{stroke:var(--c);stroke-width:2.2;fill:var(--cs)}
+.branch .lbl{font-size:13px;font-weight:800;fill:#1B2B36}
+.branch .bar{opacity:.9}
+.branch .cnt{font:700 10.5px/1 "JetBrains Mono",monospace;fill:var(--c)}
+.branch .cntbg{fill:var(--cs)}
+.root .card{fill:url(#rootGrad);filter:drop-shadow(0 10px 24px rgba(11,65,82,.30))}
+.root .lbl{font-size:19px;font-weight:900;fill:#fff;letter-spacing:.04em}
+.root .sub{font-size:10px;font-weight:500;fill:rgba(255,255,255,.72);letter-spacing:.14em}
+.root:hover .card{filter:drop-shadow(0 12px 30px rgba(11,65,82,.42))}
+.root.sel .card{stroke:#fff;stroke-width:2;stroke-opacity:.4}
+.halo{fill:url(#haloGrad);pointer-events:none}
+.stepb{opacity:0;transform-box:fill-box;transform-origin:center;transition:opacity .22s,transform .22s}
+.node.path .stepb{opacity:1;transform:scale(1)}
+.node .stepb{transform:scale(.6)}
+.stepb circle{fill:var(--c)}
+.stepb text{font:700 9.5px/1 "JetBrains Mono",monospace;fill:#fff;text-anchor:middle}
+
+/* 浮动提示 */
+.legend{
+  position:absolute;left:16px;bottom:14px;z-index:12;pointer-events:none;
+  display:flex;align-items:center;gap:9px;padding:8px 13px;border-radius:11px;
+  background:rgba(255,255,255,.78);border:1px solid rgba(214,224,231,.9);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  box-shadow:var(--sh-s);font-size:11.5px;color:var(--muted);max-width:min(520px,60vw);
+}
+.legend b{color:var(--ink-2);font-weight:700}
+.legend svg{width:14px;height:14px;color:var(--accent);flex:none}
+.zoomer{
+  position:absolute;right:16px;bottom:14px;z-index:12;display:flex;align-items:center;gap:2px;
+  padding:4px;border-radius:12px;background:rgba(255,255,255,.9);border:1px solid var(--line);
+  box-shadow:var(--sh-m);backdrop-filter:blur(8px);
+}
+.zoomer button{
+  width:30px;height:30px;border:0;background:transparent;border-radius:8px;cursor:pointer;
+  display:grid;place-items:center;color:#3A4D59;font-size:16px;line-height:1;transition:.14s;
+}
+.zoomer button:hover{background:var(--accent-soft);color:var(--accent)}
+.zoomer .pct{font:600 11px/1 "JetBrains Mono",monospace;color:var(--muted);min-width:40px;text-align:center;user-select:none}
+.zoomer .vsep2{width:1px;height:18px;background:var(--line);margin:0 2px}
+.hits{
+  position:absolute;top:14px;left:50%;transform:translate(-50%,-8px);z-index:14;
+  display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
+  background:rgba(20,33,43,.9);color:#fff;font-size:12px;box-shadow:var(--sh-m);
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+}
+.hits.show{opacity:1;transform:translate(-50%,0)}
+.hits b{color:#7DD3FC}
+
+/* 路径条 */
+.pathbar{
+  position:absolute;left:50%;bottom:16px;transform:translate(-50%,14px);z-index:15;
+  display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:13px;
+  background:rgba(255,255,255,.94);border:1px solid var(--line);box-shadow:var(--sh-l);
+  opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;max-width:calc(100% - 40px);
+}
+.pathbar.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.pathbar .pt{font-size:11.5px;font-weight:800;color:var(--accent);white-space:nowrap;padding-right:2px}
+.pathbar .steps{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.pstep{
+  border:1px solid var(--line);background:#F8FBFC;border-radius:8px;padding:4px 9px;
+  font-size:11.5px;color:#33454F;cursor:pointer;white-space:nowrap;transition:.14s;
+}
+.pstep:hover{border-color:var(--accent);color:var(--accent);background:#fff}
+.psep{color:#AEC0CB;font-size:11px;margin:0 1px}
+.pclose{width:26px;height:26px;border:0;background:transparent;border-radius:7px;cursor:pointer;color:var(--muted);font-size:16px;flex:none}
+.pclose:hover{background:#EEF3F6;color:var(--ink)}
+
+/* ---- 详情面板 ---- */
+.panel{
+  position:absolute;top:14px;right:14px;bottom:14px;width:392px;z-index:25;
+  display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--sh-l);
+  transform:translateX(22px);opacity:0;pointer-events:none;
+  transition:transform .28s cubic-bezier(.2,.8,.35,1),opacity .24s;
+}
+.panel.open{transform:none;opacity:1;pointer-events:auto}
+.panel-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 14px 12px 16px;border-bottom:1px solid var(--line-2);flex:none;
+}
+.p-cat{
+  --c:#0E7490;--cs:#E1F0F4;
+  display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;
+  background:var(--cs);color:var(--c);font-size:11.5px;font-weight:700;
+}
+.p-cat i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.p-close{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;font-size:18px;line-height:1;display:grid;place-items:center}
+.p-close:hover{background:#EEF3F6;color:var(--ink)}
+.panel-body{padding:16px 18px 20px;overflow:auto;overscroll-behavior:contain}
+.panel-body::-webkit-scrollbar{width:9px}
+.panel-body::-webkit-scrollbar-thumb{background:#D3DEE5;border-radius:9px;border:3px solid #fff}
+.p-kicker{font:600 10px/1 "JetBrains Mono",monospace;color:var(--muted-2);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}
+.panel h2{margin:0 0 10px;font-size:20px;font-weight:900;letter-spacing:.01em;line-height:1.35}
+.p-desc{margin:0;font-size:13.5px;line-height:1.78;color:#3B4E5B}
+.p-code{margin:14px 0 0;border-radius:11px;overflow:hidden;background:var(--code-bg);border:1px solid rgba(255,255,255,.06)}
+.p-code-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px 7px 12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.p-code-head span{font:500 10.5px/1 "JetBrains Mono",monospace;color:#5F7A8A;letter-spacing:.04em}
+.copy{border:1px solid rgba(255,255,255,.14);background:transparent;color:#8FA6B3;border-radius:6px;font-size:10.5px;padding:3px 8px;cursor:pointer;transition:.15s}
+.copy:hover{color:#D6E4EC;border-color:rgba(255,255,255,.32)}
+.p-code pre{margin:0;padding:11px 13px 13px;overflow-x:auto;font:400 12px/1.72 "JetBrains Mono","Noto Sans SC",monospace;color:#D6E4EC;tab-size:4}
+.p-code code{white-space:pre}
+.tok-kw{color:#7DD3FC}.tok-fn{color:#6EE7B7}.tok-num{color:#FBBF24}.tok-cm{color:#64748B;font-style:italic}.tok-st{color:#F0ABFC}.tok-hash{color:#FBBF24}
+.p-tip{
+  display:flex;gap:9px;margin-top:14px;padding:11px 13px;border-radius:10px;
+  background:#FFF8ED;border:1px solid #FBE3C0;color:#8A4B0B;font-size:12.5px;line-height:1.65;
+}
+.p-tip .ic{flex:none;width:17px;height:17px;border-radius:50%;background:#F59E0B;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;margin-top:1px}
+.p-tip b{font-weight:800}
+.p-rel{margin-top:18px}
+.p-rel h3{margin:0 0 9px;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.1em}
+.rel-list{display:flex;flex-wrap:wrap;gap:6px}
+.rel{
+  --c:#888;--cs:#f4f4f4;
+  display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;
+  border:1px solid var(--line);background:#FBFDFE;font-size:11.5px;color:#3A4D59;cursor:pointer;transition:.14s;
+}
+.rel:hover{border-color:var(--c);color:var(--ink);background:#fff;transform:translateY(-1px)}
+.rel .dot{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.panel-foot{margin-top:20px;padding-top:12px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted-2);display:flex;justify-content:space-between;gap:10px}
+
+/* ---- toast ---- */
+#toast{
+  position:fixed;top:18px;left:50%;transform:translateX(-50%) translateY(-14px);z-index:60;
+  background:var(--ink);color:#fff;padding:9px 17px;border-radius:999px;font-size:12.5px;font-weight:600;
+  opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;box-shadow:0 10px 28px rgba(20,33,43,.28);max-width:80vw;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.ok{background:#15803D}
+#toast.err{background:#DC2626}
+
+/* ---- 入场 ---- */
+/* 无入场动画：避免动画时间轴被冻结时节点停在半透明 */
+
+/* ---- 响应式 ---- */
+@media (max-width:1240px){
+  .stats{display:none}
+  .search{width:236px}
+}
+@media (max-width:1080px){
+  .brand .sub{display:none}
+  .tbtn span.long{display:none}
+}
+@media (max-width:900px){
+  .topbar{padding:10px 14px;gap:10px}
+  .brand h1{font-size:17px}
+  .logo{width:36px;height:36px;border-radius:11px}
+  .badge{display:none}
+  .toolbar{padding:8px 12px;gap:10px;flex-wrap:wrap}
+  .search{flex:1 1 100%;width:auto;order:-1;min-width:0}
+  .tools{flex:1 1 100%;width:auto;justify-content:space-between;flex-wrap:wrap;row-gap:6px}
+  .chips{flex:1 1 100%;width:auto;order:2;min-width:0}
+  .panel{left:10px;right:10px;top:auto;bottom:10px;width:auto;height:min(62vh,520px);transform:translateY(24px)}
+  .legend{display:none}
+  .zoomer{right:10px;bottom:10px}
+  .pathbar{bottom:10px;left:10px;right:64px;transform:translateY(14px);max-width:none}
+  .pathbar.show{transform:none}
+  .pstep{font-size:11px;padding:3px 7px}
+}
+@media (max-width:560px){
+  .brand h1{font-size:15.5px}
+  .brand h1 .tail{display:none}
+  .tbtn{padding:0 9px;font-size:11.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3.2v8.6"/><path d="m8.6 8.4 3.4 3.4 3.4-3.4"/><path d="M4.5 14.2h15"/><path d="M4.5 19h15"/>
+        </svg>
+      </div>
+      <div class="brand-txt">
+        <h1>顺序栈 <em>·</em> 知识图谱<span class="tail"></span></h1>
+        <p class="sub">LIFO <i>·</i> 结构定义 <i>·</i> 初始化 <i>·</i> 判空判满 <i>·</i> 入栈 / 出栈 <i>·</i> 取顶 <i>·</i> 打印 <i>·</i> 内存安全</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="stats">
+        <span><b id="stCat">9</b> 知识区</span><span class="sep"></span>
+        <span><b id="stNode">47</b> 知识点</span><span class="sep"></span>
+        <span><b id="stLink">36</b> 关联</span>
+      </div>
+      <div class="badge"><span class="pulse"></span>后进先出 · LIFO</div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+      <input id="q" type="search" placeholder="搜索知识点：判满、++top、free…" autocomplete="off" aria-label="搜索知识点">
+      <kbd>/</kbd>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="按知识区筛选"></div>
+    <div class="tools">
+      <button class="tbtn demo" id="btnPushPath" type="button">入栈链路</button>
+      <button class="tbtn demo" id="btnPopPath" type="button">出栈链路</button>
+      <span class="vsep"></span>
+      <button class="tbtn" id="btnExpandAll" type="button">全部展开</button>
+      <button class="tbtn" id="btnCollapse" type="button">收起</button>
+    </div>
+  </div>
+
+  <main class="stage" id="stage">
+    <svg id="graph" role="img" aria-label="顺序栈知识图谱">
+      <defs>
+        <linearGradient id="rootGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#14809E"/>
+          <stop offset="0.55" stop-color="#0E6178"/>
+          <stop offset="1" stop-color="#0A3A4A"/>
+        </linearGradient>
+        <radialGradient id="haloGrad">
+          <stop offset="0" stop-color="#0E7490" stop-opacity=".18"/>
+          <stop offset="0.6" stop-color="#0E7490" stop-opacity=".07"/>
+          <stop offset="1" stop-color="#0E7490" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <g id="cam">
+        <g id="eg"></g>
+        <g id="pg"></g>
+        <g id="ng"></g>
+      </g>
+    </svg>
+
+    <div class="legend">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h3v3h3v3h3"/><circle cx="11.5" cy="10.5" r="2"/></svg>
+      <span><b>点击知识区</b>展开 · 滚轮缩放 · 拖拽平移 · 悬停看关联</span>
+    </div>
+
+    <div class="hits" id="hits"></div>
+
+    <div class="zoomer">
+      <button id="zOut" type="button" title="缩小" aria-label="缩小">−</button>
+      <span class="pct" id="zPct">100%</span>
+      <button id="zIn" type="button" title="放大" aria-label="放大">+</button>
+      <span class="vsep2"></span>
+      <button id="zFit" type="button" title="适应窗口" aria-label="适应窗口">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
+      </button>
+    </div>
+
+    <div class="pathbar" id="pathbar">
+      <span class="pt" id="pbTitle">入栈链路</span>
+      <span class="steps" id="pbSteps"></span>
+      <button class="pclose" id="pbClose" type="button" aria-label="关闭路径演示">×</button>
+    </div>
+
+    <aside class="panel" id="panel" aria-hidden="true">
+      <div class="panel-head">
+        <span class="p-cat" id="pCat"><i></i><span id="pCatName">入栈 push</span></span>
+        <button class="p-close" id="pClose" type="button" aria-label="关闭详情">×</button>
+      </div>
+      <div class="panel-body" id="pBody"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* =====================================================================
+   0. 工具
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (t, a) => { const e = document.createElementNS(NS, t); if (a) for (const k in a) e.setAttribute(k, a[k]); return e; };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const pad2 = n => (n < 10 ? '0' + n : '' + n);
+
+function hexA(hex, a){
+  const h = hex.replace('#', '');
+  const n = parseInt(h, 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+
+/* =====================================================================
+   1. 数据：9 个知识区 / 47 个知识点
+   ===================================================================== */
+const CATS = [
+  { id:'concept', name:'栈的概念',   color:'#0E7490', desc:'栈是只允许在一端插入和删除的线性表，LIFO 是所有操作的根约束。' },
+  { id:'struct',  name:'结构定义',   color:'#4F46E5', desc:'typedef struct SeqStack 是整份代码的骨架：data、top、capacity 三个成员缺一不可。' },
+  { id:'init',    name:'初始化',     color:'#0891B2', desc:'初始化要申请数组、把 top 置为 -1，得到一个合法的空栈。' },
+  { id:'state',   name:'状态与边界', short:'状态边界', color:'#B45309', desc:'空栈、一般状态、栈满，以及 empty / full 两个边界函数。' },
+  { id:'push',    name:'入栈 push',  color:'#15803D', desc:'先判满、再 ++top、最后赋值——顺序不能颠倒。' },
+  { id:'pop',     name:'出栈 pop',   color:'#C2410C', desc:'先判空、再取值、最后 top--；删除只是移动 top。' },
+  { id:'peek',    name:'取顶与打印', short:'取顶打印', color:'#7C3AED', desc:'取栈顶与打印都只读不改，是“查”而不是“删”。' },
+  { id:'safety',  name:'内存与易错', color:'#DC2626', desc:'malloc / free 成对、先检查后访问、0 不能当普通数据。' },
+  { id:'flow',    name:'流程与考点', short:'流程考点', color:'#2563EB', desc:'main 的四段交互流程，以及三个必考点。' }
+];
+const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
+
+const L = (id, cat, label, title, desc, extra) => Object.assign({ id, cat, kind:'leaf', label, title, desc, code:'', tip:'' }, extra || {});
+
+const LEAVES = [
+  /* ---------- 栈的概念 ---------- */
+  L('cpt1','concept','后进先出 LIFO','后进先出：LIFO',
+    '最后进入的元素最先被取出。栈的一切操作都围绕这一条约束展开：插入和删除只能发生在同一端，谁后进来，谁就先出去。',
+    { rel:['push-1','pop-1'], tip:'别和队列的 FIFO（先进先出）混在一起记。' }),
+  L('cpt2','concept','栈顶与栈底','栈顶 top 与栈底',
+    '允许插入、删除的一端叫栈顶，另一端叫栈底。代码里栈底固定在下标 0，栈顶用 top 跟踪：top 会移动，栈底永远不动。',
+    { code:'s->data[0]       // 栈底，固定不动\ns->data[s->top]  // 栈顶，随 push / pop 移动', rel:['struct-3'] }),
+  L('cpt3','concept','受限的线性表','操作受限的线性表',
+    '栈本质上是线性表，但操作被限制：只能在栈顶一端插入和删除，不能像数组那样随机访问中间元素。',
+    { rel:['cpt1'] }),
+  L('cpt4','concept','顺序栈 vs 链栈','两种实现：顺序栈与链栈',
+    '顺序栈用连续数组 + top 下标，容量固定、访问快、实现简单；链栈用结点链接，按需申请、不会溢出，但多一份指针开销。本例选择顺序栈。',
+    { rel:['struct-2'], tip:'顺序栈的容量在 initStack 时就定死，之后不会自动变大。' }),
+  L('cpt5','concept','O(1) 时间复杂度','时间复杂度：为什么都是 O(1)',
+    'push / pop / getTop 都只改动 top 并读写一个单元，与元素个数无关，因此都是 O(1)；而 printStack 需要遍历全部元素，是 O(n)。',
+    { rel:['push-1','pop-1'] }),
+
+  /* ---------- 结构定义 ---------- */
+  L('struct-1','struct','typedef 别名','typedef 给结构体起别名',
+    '把 struct 定义起别名为 SeqStack，之后声明变量、函数传参都只写 SeqStack，代码更清爽，也更符合教材写法。',
+    { code:'typedef struct {\n    int *data;\n    int top;\n    int capacity;\n} SeqStack;', rel:['struct-2','struct-3','struct-4'] }),
+  L('struct-2','struct','int *data','成员 data：动态数组',
+    '指向 malloc 申请的连续数组首地址，是真正存放元素的地方。它与 free 成对出现：申请一次，释放一次。',
+    { code:'s->data = (int*)malloc(sizeof(int) * cap);', rel:['init-2','saf1'] }),
+  L('struct-3','struct','int top','成员 top：栈顶下标',
+    'top 是栈顶元素的下标，不是元素个数。空栈时 top = -1，所以所有下标运算都以它为基准。',
+    { code:'s->top = -1;   // 空栈', rel:['init-3','state-3'] }),
+  L('struct-4','struct','int capacity','成员 capacity：容量',
+    '记录数组最多能装多少个 int。判满时用它：top == capacity - 1；没有它，就无法判断数组还剩几个空位。',
+    { rel:['state-2','state-4'] }),
+  L('struct-5','struct','传址 SeqStack *','传址：为什么都传 SeqStack *',
+    '函数接收 SeqStack* 才能把 malloc 的结果和 top 的变化写回调用者的结构体；如果传值，改的只是一个副本。',
+    { code:'initStack(&s, cap);', rel:['init-1','saf5'], tip:'initStack(&s, cap) 传的是地址，不是 s 本身。' }),
+
+  /* ---------- 初始化 ---------- */
+  L('init-1','init','initStack()','initStack：把栈准备出来',
+    '初始化只做两件事：按 cap 申请数组，把 top 置为 -1 并记下 capacity。做完之后，这个结构体才是一个合法的空栈。',
+    { code:'void initStack(SeqStack *s, int cap) {\n    s->data = (int*)malloc(sizeof(int) * cap);\n    s->top = -1;\n    s->capacity = cap;\n}', rel:['init-2','init-3','init-4'] }),
+  L('init-2','init','malloc 申请数组','malloc 申请连续空间',
+    'malloc(sizeof(int) * cap) 得到 cap 个 int 的连续空间，返回 void*，需要强制转换为 int*。',
+    { code:'s->data = (int*)malloc(sizeof(int) * cap);', rel:['saf1','saf2'] }),
+  L('init-3','init','top = -1','top = -1：空栈的起点',
+    '空栈的标志。top 从 -1 起步，第一次 push 时 ++top 恰好变成 0，正好落在数组第一个位置。',
+    { rel:['state-1','push-3'] }),
+  L('init-4','init','记录 capacity','把容量存进结构体',
+    '把容量存进结构体，full() 才有判断依据；容量若不保存，判满就无从谈起。',
+    { rel:['state-2'] }),
+
+  /* ---------- 状态与边界 ---------- */
+  L('state-1','state','空栈 top = -1','空栈：top == -1',
+    'data 中没有有效元素。此时 pop / getTop 都是非法的，必须先判空再访问，否则读到的是非法内存。',
+    { code:'int empty(SeqStack *s) {\n    return s->top == -1;\n}', rel:['pop-2','push-3'] }),
+  L('state-2','state','栈满 top = cap-1','栈满：top == capacity - 1',
+    '数组下标从 0 到 capacity-1，top 指向当前栈顶，所以最大只能取到 capacity-1；再 push 就会越界。',
+    { code:'int full(SeqStack *s) {\n    return s->top == s->capacity - 1;\n}', rel:['push-2','push-7','saf6'] }),
+  L('state-3','state','元素个数 = top+1','元素个数 = top + 1',
+    'top 是下标不是个数：空栈时 top = -1、个数为 0；装满时 top = cap-1、个数为 cap。这是高频考点。',
+    { rel:['struct-3','state-2'] }),
+  L('state-4','state','empty / full','empty 与 full：两个边界函数',
+    '把两个边界条件封装成函数，push、pop 里直接调用，读代码时一眼就能看出在检查什么。',
+    { rel:['state-1','state-2'] }),
+  L('state-5','state','三种状态','三种状态与各自的操作',
+    '空栈（top = -1）、一般状态（0 ≤ top ≤ cap-1）、栈满（top = cap-1）。三种状态下允许的操作不同，这就是所有防御性检查的来源。',
+    { rel:['state-1','state-2'] }),
+
+  /* ---------- 入栈 ---------- */
+  L('push-1','push','push(s, v)','push：入栈总览',
+    '入栈三步：先判满、再移动栈顶、最后写入。三步的顺序不能交换，也不能省略任何一步。',
+    { code:'int push(SeqStack *s, int v) {\n    if (full(s)) {\n        printf("栈满，入栈失败\\n");\n        return 0;\n    }\n    s->data[++s->top] = v;\n    return 1;\n}', rel:['push-2','push-3','push-4','push-5'] }),
+  L('push-2','push','① 判满','第一步：判满 full(s)',
+    'top 已经等于 capacity-1 时，直接打印“栈满，入栈失败”并 return 0，绝不写数组——这是防越界的第一道闸。',
+    { rel:['state-2','pop-2','saf3'] }),
+  L('push-3','push','② ++top','第二步：前置自增 ++top',
+    '前置自增：top 先加 1，指向新的空位。第一次入栈时 top 由 -1 变成 0，正好是数组第一个位置。',
+    { code:'s->data[++s->top] = v;', rel:['push-6','pop-4','init-3'] }),
+  L('push-4','push','③ 赋值','第三步：写入 data[top]',
+    '把 v 写到新的栈顶位置，元素个数随之加一；这一步之后，栈里才真正多了一个元素。',
+    { rel:['push-3'] }),
+  L('push-5','push','④ 返回 1','第四步：return 1 报告成功',
+    '用 int 返回值表示成败：1 成功、0 失败。main 里 if (!push(&s, v)) break; 就是靠它决定要不要继续。',
+    { code:'if (!push(&s, v)) break;', rel:['saf5','flow-1'] }),
+  L('push-6','push','++top 与 top++','易错：++top 与 top++ 完全不同',
+    '写成 s->data[s->top++] = v 会先写入旧栈顶（覆盖掉原栈顶元素）再自增，结果完全错误，栈顶还停在新元素上却没写进去。',
+    { code:'s->data[++s->top] = v;   // 正确：先加后用\ns->data[s->top++] = v;   // 错误：先用后加', rel:['pop-4','flow-6'], tip:'push 必须用前置 ++top；pop 才是后置自减。' }),
+  L('push-7','push','栈满怎么办','栈满的两种策略',
+    '一是报错返回（本例做法），二是扩容：申请更大的数组、搬移旧数据、更新 capacity。扩容版 push 是课后练习。',
+    { rel:['state-2','saf6'] }),
+
+  /* ---------- 出栈 ---------- */
+  L('pop-1','pop','pop(s, &v)','pop：出栈总览',
+    '出栈三步：先判空、再取出栈顶值、最后 top 减一。所谓“删除”只是移动 top，数组里的数据并没有被擦掉。',
+    { code:'int pop(SeqStack *s, int *v) {\n    if (empty(s)) {\n        printf("栈空，出栈失败\\n");\n        return 0;\n    }\n    *v = s->data[s->top--];\n    return 1;\n}', rel:['pop-2','pop-3','pop-4','pop-5'] }),
+  L('pop-2','pop','① 判空','第一步：判空 empty(s)',
+    '栈空时取 data[top] 会读到非法内存，因此必须先判断，失败就 return 0 让调用者停止。',
+    { rel:['state-1','push-2','saf3'] }),
+  L('pop-3','pop','② 取值','第二步：*v = data[top]',
+    '栈顶元素通过指针参数 *v 带回给调用者：C 语言里用返回值表示成败，用指针输出真正的数据。',
+    { code:'*v = s->data[s->top];', rel:['saf5','peek-1'] }),
+  L('pop-4','pop','③ top--','第三步：后置自减 top--',
+    '后置自减：先读走 data[top]，再把 top 减 1。元素在逻辑上离开了栈，但内存里的旧值仍然残留。',
+    { code:'*v = s->data[s->top--];', rel:['push-3','push-6','flow-6'] }),
+  L('pop-5','pop','pop 与 getTop','pop 与 getTop 的区别',
+    'pop 会修改 top、元素离开栈；getTop 只读 data[top]，top 不变、元素仍留在栈中。两个操作千万不要混用。',
+    { rel:['peek-1'] }),
+
+  /* ---------- 取顶与打印 ---------- */
+  L('peek-1','peek','getTop()','getTop：只看不取',
+    '只查看栈顶：判空后读 data[top]，不修改 top，因此可以反复取到同一个值。',
+    { code:'int top(SeqStack *s, int *v) {\n    if (empty(s)) return 0;\n    *v = s->data[s->top];\n    return 1;\n}', rel:['pop-5','peek-2'] }),
+  L('peek-2','peek','printStack()','printStack：打印整个栈',
+    '按“栈顶 → 栈底”的顺序输出，符合栈的直观形态；空栈时打印 (empty)，避免打印出无意义的空行。',
+    { code:'void printStack(SeqStack *s) {\n    if (empty(s)) { printf("(empty)\\n"); return; }\n    for (int i = s->top; i >= 0; i--)\n        printf("%d ", s->data[i]);\n    printf("\\n");\n}', rel:['peek-3'] }),
+  L('peek-3','peek','顶 → 底遍历','顶 → 底的遍历方式',
+    'for (i = top; i >= 0; i--) 从栈顶递减到栈底，输出的顺序正好就是出栈顺序。',
+    { code:'for (int i = s->top; i >= 0; i--)\n    printf("%d ", s->data[i]);', rel:['peek-2'] }),
+
+  /* ---------- 内存与易错 ---------- */
+  L('saf1','safety','malloc / free','malloc 与 free 必须成对',
+    'initStack 里 malloc，main 末尾 free(s.data)，两者必须成对出现，否则这块堆内存不会归还。',
+    { code:'free(s.data);', rel:['init-2','saf2','saf7'] }),
+  L('saf2','safety','stdlib.h','头文件 stdlib.h',
+    'malloc 与 free 的声明都在 stdlib.h 里，漏写头文件会出现隐式声明告警，严重时运行崩溃。',
+    { code:'#include <stdlib.h>', rel:['saf1'] }),
+  L('saf3','safety','先检查后访问','先检查，后访问',
+    'pop / getTop 先判空，push 先判满。任何越界读写都是未定义行为：可能当场崩溃，也可能悄悄改坏别的变量。',
+    { rel:['push-2','pop-2','state-1'] }),
+  L('saf4','safety','0 作结束标志','0 不能当普通数据',
+    'main 用输入 0 结束入栈循环，因此 0 不能作为普通数据入栈——这是交互约定带来的限制。',
+    { rel:['flow-2'], tip:'要存 0，就换一个结束标志，或改用元素个数控制循环。' }),
+  L('saf5','safety','返回值 + 指针','int 返回成败 + 指针带回数据',
+    'push / pop / getTop 统一返回 int 表示成功与否，真正的数据通过 int* 参数带回，风格一致、便于链式判断。',
+    { code:'if (!push(&s, v)) break;\nif (!pop(&s, &v)) break;', rel:['push-5','pop-3','struct-5'] }),
+  L('saf6','safety','不判满就写入','不判满就直接写',
+    '直接 data[++top] = v 会写到数组之外，破坏相邻内存；程序可能当场崩溃，也可能留下难以定位的脏数据。',
+    { rel:['state-2','push-7'] }),
+  L('saf7','safety','忘记 free','忘记 free 的代价',
+    '只申请不释放，程序结束时这块内存不会归还；短程序看不出问题，长驻程序会持续增长。',
+    { rel:['saf1'] }),
+
+  /* ---------- 流程与考点 ---------- */
+  L('flow-1','flow','main 四段','main：完整的一次运行',
+    '输入容量 → 循环入栈 → 出栈 n 个 → 再入栈收尾，最后 free。四段正好覆盖全部操作，也顺带说明了数组空间可以复用。',
+    { rel:['flow-2','flow-3','saf1'] }),
+  L('flow-2','flow','输入 0 结束','输入 0 结束入栈循环',
+    'while(1) + scanf + if (v == 0) break；push 失败也 break，避免死循环。',
+    { code:'while (1) {\n    int v;\n    scanf("%d", &v);\n    if (v == 0) break;\n    if (!push(&s, v)) break;\n}', rel:['saf4'] }),
+  L('flow-3','flow','出栈 n 个','出栈 n 个元素',
+    '循环 n 次调用 pop，某次失败就 break；弹出的元素即时打印，最后再打印一次栈内容。',
+    { rel:['pop-1'] }),
+  L('flow-4','flow','考点一 · 三成员','考点一：结构体的三个成员',
+    'data 指向动态数组、top 是栈顶下标、capacity 是容量，三者缺一不可。答题时先写结构体，再写函数。',
+    { rel:['struct-2','struct-3','struct-4'] }),
+  L('flow-5','flow','考点二 · 边界','考点二：边界与返回值',
+    '判满 top == capacity-1，判空 top == -1；int 返回成败，结果用指针带回。',
+    { rel:['state-1','state-2','saf5'] }),
+  L('flow-6','flow','考点三 · ++/--','考点三：自增自减的顺序',
+    'push 用 ++top（先加后用），pop 用 top--（先用后减）。写反就取到错误位置或越界，这是最容易丢分的地方。',
+    { rel:['push-3','push-6','pop-4'] })
+];
+
+const ROOT = {
+  id:'root', kind:'root', label:'顺序栈', sub:'SEQSTACK · LIFO',
+  title:'顺序栈 SeqStack',
+  desc:'栈是只允许在一端插入和删除的线性表。这张图以一份约 80 行的 C 实现为线索，把结构定义、初始化、判空判满、入栈、出栈、取栈顶、打印和内存管理连成一张知识网络。',
+  code:'typedef struct {\n    int *data;      // 存放元素的数组\n    int top;        // 栈顶下标，空栈为 -1\n    int capacity;   // 栈容量\n} SeqStack;',
+  tip:'先看「结构定义 → 初始化 → 判空判满」，再看「入栈 / 出栈」，最后用「流程与考点」串一遍。'
+};
+
+/* ---- 组装节点 ---- */
+const NODES = [ROOT];
+const BY_ID = { root: ROOT };
+CATS.forEach(c => {
+  const b = { id:'b-' + c.id, kind:'branch', cat:c.id, label:c.name, title:c.name, desc:c.desc, code:'', tip:'', list:[] };
+  NODES.push(b); BY_ID[b.id] = b;
+});
+LEAVES.forEach(n => {
+  const cat = CAT[n.cat];
+  n.title = n.title || n.label;
+  n.color = cat.color;
+  NODES.push(n); BY_ID[n.id] = n;
+  BY_ID['b-' + n.cat].list.push(n);
+});
+
+/* ---- 关联（双向） ---- */
+const REL = {};
+NODES.forEach(n => { REL[n.id] = new Set(); });
+LEAVES.forEach(n => {
+  (n.rel || []).forEach(t => { if (BY_ID[t]) { REL[n.id].add(t); REL[t].add(n.id); } });
+  REL[n.id].add('b-' + n.cat); REL['b-' + n.cat].add(n.id);
+});
+ROOT.rel = CATS.map(c => 'b-' + c.id);
+
+const PAIR = new Set();
+const CROSS = [];
+LEAVES.forEach(n => {
+  (n.rel || []).forEach(t => {
+    if (!BY_ID[t] || t === n.id) return;
+    const k = [n.id, t].sort().join('~');
+    if (!PAIR.has(k)) { PAIR.add(k); CROSS.push([n.id, t]); }
+  });
+});
+
+$('#stCat').textContent = CATS.length;
+$('#stNode').textContent = LEAVES.length;
+$('#stLink').textContent = CROSS.length;
+
+/* =====================================================================
+   2. 布局：径向聚类 + 同环避让
+   ===================================================================== */
+const R_BRANCH = 238;
+const RINGS = [462, 578];
+const NODE_W = { root:184, branch:150 };
+const NODE_H = { root:68, branch:46, leaf:34 };
+
+const mctx = document.createElement('canvas').getContext('2d');
+function measure(s, font){
+  mctx.font = font;
+  return mctx.measureText(s).width;
+}
+const FONT_LEAF = '500 11.5px "Noto Sans SC","Microsoft YaHei",system-ui,sans-serif';
+
+LEAVES.forEach(n => {
+  n.w = Math.round(Math.min(150, measure(n.label, FONT_LEAF) + 34));
+  n.h = NODE_H.leaf;
+  n._ring = 0;
+});
+const branches = CATS.map(c => BY_ID['b-' + c.id]);
+branches.forEach(b => { b.w = NODE_W.branch; b.h = NODE_H.branch; b.x = 0; b.y = 0; });
+ROOT.w = NODE_W.root; ROOT.h = NODE_H.root; ROOT.x = 0; ROOT.y = 0;
+
+/*
+ * 每个知识区独占一个扇区：分支卡在扇区中线，叶子贴着分支卡向外，
+ * 按「弧长」逐行打包，行内均匀铺开——像从分支上长出来的一簇卡片。
+ */
+function layout(){
+  const groups = CATS.map(c => {
+    const list = BY_ID['b-' + c.id].list;
+    return {
+      cat:c, branch: BY_ID['b-' + c.id], leaves:list,
+      weight: Math.max(4, list.length) + 1.55
+    };
+  });
+  const total = groups.reduce((s, g) => s + g.weight, 0);
+  let a0 = -Math.PI / 2;
+
+  groups.forEach(g => {
+    const n = g.leaves.length;
+    const sector = 2 * Math.PI * g.weight / total;
+    const mid = a0 + sector / 2;
+    const br = Math.max(R_BRANCH, 84 / Math.sin(Math.max(Math.min(sector, 1.0), .3) / 2));
+    g.branch.x = Math.cos(mid) * br;
+    g.branch.y = Math.sin(mid) * br;
+    g.branch._r = br;
+
+    const margin = sector * .1;
+    const avail = sector - margin * 2;
+    const dx = Math.cos(mid), dy = Math.sin(mid);
+    const bExt = Math.abs(dx) * 75 + Math.abs(dy) * 23;
+    const first = g.leaves[0];
+    const lExt = first ? Math.abs(dx) * first.w / 2 + Math.abs(dy) * 17 : 40;
+    let r = br + bExt + lExt + 30, i = 0;
+
+    while (i < n){
+      const arc = Math.max(60, avail * r);
+      const row = [];
+      let used = 0;
+      while (i < n){
+        const w = g.leaves[i].w;
+        const add = (row.length ? 13 : 0) + w;
+        if (row.length && used + add > arc) break;
+        row.push(g.leaves[i]); used += add; i++;
+      }
+      const totalW = row.reduce((s, l) => s + l.w, 0);
+      const gap = row.length > 1 ? Math.max(8, Math.min(18, (arc - totalW) / (row.length - 1))) : 0;
+      let cursor = -(totalW + gap * (row.length - 1)) / 2;
+      row.forEach(l => {
+        l._ang = mid + (cursor + l.w / 2) / r;
+        l._r = r;
+        cursor += l.w + gap;
+      });
+      r += 66;
+    }
+    a0 += sector;
+  });
+
+  // 兜底：把仍然互相压住的卡片沿环向推开
+  for (let pass = 0; pass < 40; pass++){
+    let hit = false;
+    for (let i = 0; i < LEAVES.length; i++){
+      for (let j = i + 1; j < LEAVES.length; j++){
+        const a = LEAVES[i], b = LEAVES[j];
+        const ax = Math.cos(a._ang) * a._r, ay = Math.sin(a._ang) * a._r;
+        const bx = Math.cos(b._ang) * b._r, by = Math.sin(b._ang) * b._r;
+        const ox = (a.w + b.w) / 2 + 6 - Math.abs(ax - bx);
+        const oy = (a.h + b.h) / 2 + 6 - Math.abs(ay - by);
+        if (ox > 0 && oy > 0){
+          hit = true;
+          const dir = a._ang < b._ang ? -1 : 1;
+          const shift = Math.min(ox / Math.max(a._r, 1), .02) * .5;
+          a._ang += dir * shift;
+          b._ang -= dir * shift;
+        }
+      }
+    }
+    if (!hit) break;
+  }
+
+  LEAVES.forEach(l => {
+    l.x = Math.cos(l._ang) * l._r;
+    l.y = Math.sin(l._ang) * l._r;
+  });
+}
+layout();
+
+/* =====================================================================
+   3. 构建 SVG
+   ===================================================================== */
+const eg = $('#eg'), ng = $('#ng'), pg = $('#pg'), svg = $('#graph'), stage = $('#stage');
+
+const branchOf = catId => BY_ID['b-' + catId];
+const EDGES = [];
+
+function curve(a, b, bow){
+  if (!bow) return 'M' + a.x + ',' + a.y + ' L' + b.x + ',' + b.y;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const mx = (a.x + b.x) / 2 - dy * bow;
+  const my = (a.y + b.y) / 2 + dx * bow;
+  return 'M' + a.x + ',' + a.y + ' Q' + mx + ',' + my + ' ' + b.x + ',' + b.y;
+}
+
+function trimTo(n, tx, ty){
+  const dx = tx - n.x, dy = ty - n.y;
+  if (!dx && !dy) return { x:n.x, y:n.y };
+  const hw = n.w / 2 + 4, hh = n.h / 2 + 4;
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  const t = Math.min(ax ? hw / ax : 9, ay ? hh / ay : 9);
+  return { x: n.x + dx * t, y: n.y + dy * t };
+}
+
+function addEdge(a, b, kind, color, bow){
+  let p1 = a, p2 = b;
+  if (kind !== 'cross'){ p1 = trimTo(a, b.x, b.y); p2 = trimTo(b, a.x, a.y); }
+  const p = svgEl('path', { d: curve(p1, p2, bow), class:'edge e-' + kind, stroke: color });
+  eg.appendChild(p);
+  const e = { a, b, el:p, kind };
+  EDGES.push(e);
+  return e;
+}
+
+CATS.forEach(c => addEdge(ROOT, branchOf(c.id), 'root', c.color, .04));
+LEAVES.forEach(l => addEdge(branchOf(l.cat), l, 'tree', CAT[l.cat].color, .06));
+CROSS.forEach(([x, y]) => addEdge(BY_ID[x], BY_ID[y], 'cross', '#7C8B99', .12));
+
+/* ---- 节点 ---- */
+function makeNode(n){
+  const g = svgEl('g', {
+    class:'node ' + n.kind,
+    transform:'translate(' + n.x + ',' + n.y + ')',
+    tabindex:'0',
+    role:'button'
+  });
+  g.dataset.id = n.id;
+  const color = n.kind === 'root' ? '#0E7490' : CAT[n.cat].color;
+  const soft = hexA(color, .11);
+  g.style.setProperty('--c', color);
+  g.style.setProperty('--cs', soft);
+  g.style.setProperty('--cs2', hexA(color, .42));
+
+  const inner = svgEl('g', { class:'n-scale' });
+  g.appendChild(inner);
+
+  const w = n.w, h = n.h, x = -w / 2, y = -h / 2;
+
+  if (n.kind === 'root'){
+    inner.appendChild(svgEl('circle', { class:'halo', cx:0, cy:0, r:118 }));
+    inner.appendChild(svgEl('rect', { class:'card', x, y, width:w, height:h, rx:19 }));
+    const t1 = svgEl('text', { class:'lbl', x:0, y:-7, 'text-anchor':'middle', 'dominant-baseline':'middle' });
+    t1.textContent = '顺序栈';
+    const t2 = svgEl('text', { class:'sub', x:0, y:17, 'text-anchor':'middle', 'dominant-baseline':'middle' });
+    t2.textContent = n.sub;
+    inner.appendChild(t1); inner.appendChild(t2);
+  } else if (n.kind === 'branch'){
+    inner.appendChild(svgEl('rect', { class:'card', x, y, width:w, height:h, rx:13 }));
+    inner.appendChild(svgEl('rect', { class:'bar', x:x + 1, y:y + 9, width:3.5, height:h - 18, rx:2, fill:color }));
+    const lb = svgEl('text', { class:'lbl', x:x + 17, y:1, 'dominant-baseline':'middle' });
+    lb.textContent = n.label;
+    inner.appendChild(lb);
+
+    const cnt = n.list.length;
+    inner.appendChild(svgEl('rect', { class:'cntbg', x:w / 2 - 35, y:-10.5, width:24, height:21, rx:10.5 }));
+    const ct = svgEl('text', { class:'cnt', x:w / 2 - 23, y:.5, 'text-anchor':'middle', 'dominant-baseline':'middle' });
+    ct.textContent = cnt;
+    inner.appendChild(ct);
+  } else {
+    inner.appendChild(svgEl('rect', { class:'card', x, y, width:w, height:h, rx:9 }));
+    inner.appendChild(svgEl('circle', { class:'dot', cx:x + 14, cy:0, r:2.7, fill:color }));
+    const lb = svgEl('text', { class:'lbl', x:x + 24, y:.5, 'dominant-baseline':'middle' });
+    lb.textContent = n.label;
+    inner.appendChild(lb);
+  }
+
+  n.el = g;
+  return g;
+}
+
+NODES.forEach(n => { if (n.kind !== 'root') { n.x = n.x || 0; } ng.appendChild(makeNode(n)); });
+
+/* =====================================================================
+   4. 相机
+   ===================================================================== */
+const cam = { x:0, y:0, k:1 };
+let camAnim = null;
+const zPct = $('#zPct');
+
+function applyCam(){
+  $('#cam').setAttribute('transform', 'translate(' + cam.x + ',' + cam.y + ') scale(' + cam.k + ')');
+  zPct.textContent = Math.round(cam.k * 100) + '%';
+}
+
+function tweenCam(target, dur){
+  dur = dur === undefined ? 520 : dur;
+  if (dur <= 0){
+    if (camAnim) cancelAnimationFrame(camAnim);
+    camAnim = null;
+    cam.x = target.x; cam.y = target.y; cam.k = target.k;
+    applyCam();
+    return;
+  }
+  if (camAnim) cancelAnimationFrame(camAnim);
+  const s = { x:cam.x, y:cam.y, k:cam.k }, t0 = performance.now();
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), e = ease(p);
+    cam.x = s.x + (target.x - s.x) * e;
+    cam.y = s.y + (target.y - s.y) * e;
+    cam.k = s.k + (target.k - s.k) * e;
+    applyCam();
+    if (p < 1) camAnim = requestAnimationFrame(step); else camAnim = null;
+  };
+  camAnim = requestAnimationFrame(step);
+}
+
+const panelOpen = () => $('#panel').classList.contains('open');
+
+function fitNodes(list, opt){
+  opt = opt || {};
+  if (!list.length) return;
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  list.forEach(n => {
+    minX = Math.min(minX, n.x - n.w / 2); maxX = Math.max(maxX, n.x + n.w / 2);
+    minY = Math.min(minY, n.y - n.h / 2); maxY = Math.max(maxY, n.y + n.h / 2);
+  });
+  const pad = opt.pad === undefined ? 44 : opt.pad;
+  const narrow = window.innerWidth < 900;
+  const right = opt.right === undefined ? (panelOpen() && !narrow ? 404 : 8) : opt.right;
+  const W = Math.max(240, svg.clientWidth - right), H = Math.max(200, svg.clientHeight);
+  const bw = (maxX - minX) + pad * 2, bh = (maxY - minY) + pad * 2;
+  let k = Math.min(W / bw, H / bh);
+  k = clamp(k, opt.minK === undefined ? .3 : opt.minK, opt.maxK === undefined ? 1.2 : opt.maxK);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  tweenCam({ x: W / 2 - cx * k, y: H / 2 - cy * k, k }, opt.dur === undefined ? 540 : opt.dur);
+}
+
+function ensureVisible(n){
+  const W = svg.clientWidth, H = svg.clientHeight;
+  const narrow = window.innerWidth < 900;
+  const rInset = (panelOpen() && !narrow) ? 424 : 26, lInset = 26, tInset = 26;
+  const bInset = (panelOpen() && narrow) ? Math.min(H * .62, 520) + 20 : 76;
+  const sx = n.x * cam.k + cam.x, sy = n.y * cam.k + cam.y;
+  const hw = n.w / 2 * cam.k + 8, hh = n.h / 2 * cam.k + 8;
+  let dx = 0, dy = 0;
+  if (sx + hw > W - rInset) dx = (W - rInset) - (sx + hw);
+  if (sx - hw < lInset) dx = lInset - (sx - hw);
+  if (sy + hh > H - bInset) dy = (H - bInset) - (sy + hh);
+  if (sy - hh < tInset) dy = tInset - (sy - hh);
+  if (dx || dy) tweenCam({ x:cam.x + dx, y:cam.y + dy, k:cam.k }, 340);
+}
+
+function zoomAt(px, py, factor){
+  const rect = svg.getBoundingClientRect();
+  const x = px - rect.left, y = py - rect.top;
+  const k2 = clamp(cam.k * factor, .28, 2.6);
+  const wx = (x - cam.x) / cam.k, wy = (y - cam.y) / cam.k;
+  cam.x = x - wx * k2; cam.y = y - wy * k2; cam.k = k2;
+  applyCam();
+}
+
+/* =====================================================================
+   5. 状态 & 渲染
+   ===================================================================== */
+const state = {
+  expanded: new Set(),
+  selected: null,
+  focus: null,
+  filter: null,
+  query: '',
+  hits: null,
+  path: null
+};
+
+function visible(n){
+  if (n.kind === 'root') return true;
+  if (state.filter) return n.cat === state.filter;
+  if (n.kind === 'branch') return true;
+  return state.expanded.has(n.cat);
+}
+
+function neighbors(id){
+  const set = new Set([id]);
+  EDGES.forEach(e => {
+    if (e.kind === 'cross') return;
+    if (e.a.id === id) set.add(e.b.id);
+    if (e.b.id === id) set.add(e.a.id);
+  });
+  return set;
+}
+
+function render(){
+  const pathSet = state.path ? new Set(state.path.ids.concat(['root', state.path.branch])) : null;
+  const focusSet = state.focus ? neighbors(state.focus) : null;
+  const hitSet = state.query && state.hits ? state.hits : null;
+
+  NODES.forEach(n => {
+    const v = visible(n);
+    const el = n.el;
+    el.classList.toggle('off', !v);
+    let dim = false, soft = false;
+    if (pathSet) dim = !pathSet.has(n.id);
+    else if (focusSet) soft = !focusSet.has(n.id);
+    else if (hitSet) dim = !hitSet.has(n.id);
+    el.classList.toggle('dim', v && dim);
+    el.classList.toggle('soft', v && soft);
+    el.classList.toggle('hit', !!(v && hitSet && hitSet.has(n.id)));
+    el.classList.toggle('sel', state.selected === n.id);
+  });
+
+  EDGES.forEach(e => {
+    const v = visible(e.a) && visible(e.b);
+    const el = e.el;
+    el.classList.toggle('off', !v);
+    if (e.kind === 'cross'){
+      const on = v && ((state.focus && (e.a.id === state.focus || e.b.id === state.focus)) ||
+                       (state.selected && (e.a.id === state.selected || e.b.id === state.selected)));
+      el.classList.toggle('show', !!on);
+      el.classList.toggle('dim', false);
+      return;
+    }
+    let dim = false, soft = false;
+    if (pathSet){
+      dim = !(pathSet.has(e.a.id) && pathSet.has(e.b.id));
+    } else if (focusSet){
+      soft = !(focusSet.has(e.a.id) && focusSet.has(e.b.id));
+    } else if (hitSet){
+      dim = !(hitSet.has(e.a.id) || hitSet.has(e.b.id));
+    }
+    el.classList.toggle('dim', v && dim);
+    el.classList.toggle('soft', v && soft);
+    el.classList.toggle('hl', !!(state.focus && (e.a.id === state.focus || e.b.id === state.focus) && !pathSet && !hitSet));
+    el.classList.toggle('selh', !!(state.selected && (e.a.id === state.selected || e.b.id === state.selected) && !pathSet && !hitSet));
+  });
+}
+
+/* =====================================================================
+   6. 详情面板
+   ===================================================================== */
+const panel = $('#panel'), pBody = $('#pBody'), pCat = $('#pCat'), pCatName = $('#pCatName');
+
+const C_RE = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*")|(#[a-zA-Z_]\w*)|(\b\d+\b)|(\b(?:typedef|struct|int|void|return|if|else|for|while|sizeof|break|continue)\b)|(\b(?:push|pop|empty|full|initStack|printStack|top|malloc|free|printf|scanf)\b)/g;
+
+function hlC(src){
+  let out = '', last = 0, m;
+  C_RE.lastIndex = 0;
+  while ((m = C_RE.exec(src))){
+    out += esc(src.slice(last, m.index));
+    if (m[1]) out += '<span class="tok-cm">' + esc(m[1]) + '</span>';
+    else if (m[2]) out += '<span class="tok-st">' + esc(m[2]) + '</span>';
+    else if (m[3]) out += '<span class="tok-hash">' + esc(m[3]) + '</span>';
+    else if (m[4]) out += '<span class="tok-num">' + esc(m[4]) + '</span>';
+    else if (m[5]) out += '<span class="tok-kw">' + esc(m[5]) + '</span>';
+    else if (m[6]) out += '<span class="tok-fn">' + esc(m[6]) + '</span>';
+    else out += esc(m[0]);
+    last = m.index + m[0].length;
+  }
+  out += esc(src.slice(last));
+  return out;
+}
+
+function renderPanel(n){
+  const color = n.kind === 'root' ? '#0E7490' : CAT[n.cat].color;
+  const cname = n.kind === 'root' ? '总览' : CAT[n.cat].name;
+  pCat.style.setProperty('--c', color);
+  pCat.style.setProperty('--cs', hexA(color, .11));
+  pCatName.textContent = cname;
+
+  let html = '';
+  html += '<div class="p-kicker">' + (n.kind === 'root' ? 'KNOWLEDGE GRAPH' : cname) + '</div>';
+  html += '<h2>' + esc(n.title || n.label) + '</h2>';
+  html += '<p class="p-desc">' + esc(n.desc) + '</p>';
+
+  if (n.code){
+    html += '<div class="p-code"><div class="p-code-head"><span>SeqStack.c</span><button class="copy" type="button" data-copy="1">复制</button></div><pre><code>' + hlC(n.code) + '</code></pre></div>';
+  }
+  if (n.tip){
+    html += '<div class="p-tip"><span class="ic">!</span><span><b>注意：</b>' + esc(n.tip) + '</span></div>';
+  }
+
+  const rel = [...(REL[n.id] || [])].filter(id => BY_ID[id]);
+  if (rel.length){
+    html += '<div class="p-rel"><h3>关联知识点 · ' + rel.length + '</h3><div class="rel-list">';
+    rel.forEach(id => {
+      const t = BY_ID[id];
+      const c = t.kind === 'root' ? '#0E7490' : CAT[t.cat].color;
+      html += '<button class="rel" data-go="' + id + '" style="--c:' + c + ';--cs:' + hexA(c, .1) + '"><i class="dot"></i>' + esc(t.label) + '</button>';
+    });
+    html += '</div></div>';
+  }
+
+  let foot = '';
+  if (n.kind === 'leaf'){
+    const list = BY_ID['b-' + n.cat].list;
+    const i = list.findIndex(x => x.id === n.id);
+    foot = '<div class="panel-foot"><span>所属知识区 · ' + esc(CAT[n.cat].name) + '</span><span>' + (i + 1) + ' / ' + list.length + '</span></div>';
+  } else if (n.kind === 'branch'){
+    foot = '<div class="panel-foot"><span>知识区 · ' + n.list.length + ' 个知识点</span><span>点击节点查看详解</span></div>';
+  } else {
+    foot = '<div class="panel-foot"><span>共 ' + CATS.length + ' 个知识区 · ' + LEAVES.length + ' 个知识点</span><span>点击任意节点开始</span></div>';
+  }
+  html += foot;
+
+  pBody.innerHTML = html;
+  pBody.scrollTop = 0;
+
+  const cp = pBody.querySelector('[data-copy]');
+  if (cp) cp.addEventListener('click', () => {
+    const text = n.code;
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(() => toast('代码已复制', 'ok')).catch(() => fallbackCopy(text));
+    } else fallbackCopy(text);
+  });
+  pBody.querySelectorAll('[data-go]').forEach(b => {
+    b.addEventListener('click', () => { const t = BY_ID[b.dataset.go]; if (t) selectNode(t, true); });
+  });
+}
+
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('代码已复制', 'ok'); }
+  catch (e) { toast('复制失败，请手动选择', 'err'); }
+  ta.remove();
+}
+
+function openPanel(n){
+  panel.classList.add('open');
+  panel.setAttribute('aria-hidden', 'false');
+  renderPanel(n);
+}
+
+function closePanel(){
+  panel.classList.remove('open');
+  panel.setAttribute('aria-hidden', 'true');
+  if (state.selected){ state.selected = null; render(); }
+}
+
+$('#pClose').addEventListener('click', closePanel);
+
+/* =====================================================================
+   7. 交互
+   ===================================================================== */
+let toastTimer = null;
+function toast(msg, cls){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show ' + (cls || '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); }, 2000);
+}
+
+function expand(catId, on){
+  if (on) state.expanded.add(catId); else state.expanded.delete(catId);
+}
+
+function selectNode(n, fromPanel){
+  state.selected = n.id;
+  state.path = null; $('#pathbar').classList.remove('show'); $('#btnPushPath').classList.remove('on'); $('#btnPopPath').classList.remove('on');
+  if (n.kind === 'leaf' && !state.filter && !state.expanded.has(n.cat)) state.expanded.add(n.cat);
+  openPanel(n);
+  render();
+  ensureVisible(n);
+  if (fromPanel && n.kind === 'leaf'){
+    // 面板内跳转时把镜头带过去
+  }
+}
+
+function focusNode(n){
+  if (n.kind === 'root'){
+    selectNode(n);
+    return;
+  }
+  if (n.kind === 'branch'){
+    const cat = n.cat;
+    const isOpen = state.expanded.has(cat);
+    if (state.filter && state.filter !== cat){ clearFilter(); }
+    if (isOpen){
+      state.expanded.delete(cat);
+      if (state.selected === n.id){ state.selected = null; closePanelSoft(); }
+      render();
+      return;
+    }
+    state.expanded.add(cat);
+    state.selected = n.id;
+    openPanel(n);
+    render();
+    fitNodes([ROOT, n].concat(n.list), { pad:58, maxK:1.15 });
+    return;
+  }
+  selectNode(n);
+}
+
+function closePanelSoft(){
+  panel.classList.remove('open');
+  panel.setAttribute('aria-hidden', 'true');
+}
+
+NODES.forEach(n => {
+  const g = n.el;
+  g.addEventListener('click', ev => {
+    ev.stopPropagation();
+    if (justDragged) return;
+    focusNode(n);
+  });
+  g.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); focusNode(n); }
+  });
+  g.addEventListener('pointerenter', () => { state.focus = n.id; render(); });
+  g.addEventListener('pointerleave', () => { if (state.focus === n.id){ state.focus = null; render(); } });
+});
+
+/* ---- 平移 / 缩放 ---- */
+let drag = null, justDragged = false;
+
+svg.addEventListener('pointerdown', ev => {
+  if (ev.button !== 0) return;
+  if (ev.target.closest('.node')) return;
+  drag = { sx:ev.clientX, sy:ev.clientY, cx:cam.x, cy:cam.y, moved:false };
+  justDragged = false;
+  svg.setPointerCapture(ev.pointerId);
+  svg.classList.add('dragging');
+});
+svg.addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+  if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  if (drag.moved){
+    cam.x = drag.cx + dx; cam.y = drag.cy + dy;
+    applyCam();
+  }
+});
+function endDrag(){
+  if (!drag) return;
+  justDragged = drag.moved;
+  drag = null;
+  svg.classList.remove('dragging');
+  setTimeout(() => { justDragged = false; }, 30);
+}
+/* ---- 双指缩放（移动端） ---- */
+const pts = new Map();
+let pinch = null;
+svg.addEventListener('pointerdown', ev => {
+  pts.set(ev.pointerId, { x:ev.clientX, y:ev.clientY });
+  if (pts.size === 2) beginPinch();
+});
+svg.addEventListener('pointermove', ev => {
+  if (!pts.has(ev.pointerId)) return;
+  pts.set(ev.pointerId, { x:ev.clientX, y:ev.clientY });
+  if (pinch && pts.size >= 2) movePinch();
+});
+const endPt = ev => { pts.delete(ev.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) setTimeout(() => { justDragged = false; }, 60); };
+svg.addEventListener('pointerup', endPt);
+svg.addEventListener('pointercancel', endPt);
+
+function midAndDist(){
+  const r = svg.getBoundingClientRect();
+  const a = [...pts.values()];
+  return {
+    d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1,
+    mx: (a[0].x + a[1].x) / 2 - r.left,
+    my: (a[0].y + a[1].y) / 2 - r.top
+  };
+}
+function beginPinch(){
+  const m = midAndDist();
+  if (camAnim){ cancelAnimationFrame(camAnim); camAnim = null; }
+  pinch = { d:m.d, k:cam.k, wx:(m.mx - cam.x) / cam.k, wy:(m.my - cam.y) / cam.k };
+  drag = null; justDragged = true;
+  svg.classList.remove('dragging');
+}
+function movePinch(){
+  const m = midAndDist();
+  const k = clamp(pinch.k * (m.d / pinch.d), .28, 3);
+  cam.k = k;
+  cam.x = m.mx - pinch.wx * k;
+  cam.y = m.my - pinch.wy * k;
+  applyCam();
+}
+svg.addEventListener('pointerup', endDrag);
+svg.addEventListener('pointercancel', endDrag);
+
+svg.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  const f = Math.exp(-ev.deltaY * 0.0015);
+  zoomAt(ev.clientX, ev.clientY, f);
+}, { passive:false });
+
+svg.addEventListener('dblclick', ev => {
+  if (ev.target.closest('.node')) return;
+  zoomAt(ev.clientX, ev.clientY, 1.4);
+});
+svg.addEventListener('click', ev => {
+  if (justDragged) return;
+  if (ev.target.closest('.node')) return;
+  if (state.selected){ state.selected = null; closePanel(); render(); }
+});
+
+$('#zIn').addEventListener('click', () => {
+  const r = svg.getBoundingClientRect();
+  zoomAt(r.left + r.width * .45, r.top + r.height * .45, 1.22);
+});
+$('#zOut').addEventListener('click', () => {
+  const r = svg.getBoundingClientRect();
+  zoomAt(r.left + r.width * .45, r.top + r.height * .45, 1 / 1.22);
+});
+$('#zFit').addEventListener('click', () => fitAll());
+
+function fitAll(dur){
+  const list = NODES.filter(visible);
+  fitNodes(list, { pad:40, maxK:1.45, dur: dur === undefined ? 540 : dur });
+}
+
+/* ---- 筛选 ---- */
+const chipsEl = $('#chips');
+function buildChips(){
+  const all = document.createElement('button');
+  all.className = 'chip on all';
+  all.dataset.cat = '';
+  all.innerHTML = '<span class="dot"></span>全部';
+  chipsEl.appendChild(all);
+
+  CATS.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.dataset.cat = c.id;
+    b.style.setProperty('--c', c.color);
+    b.style.setProperty('--cs', hexA(c.color, .10));
+    b.innerHTML = '<span class="dot"></span>' + esc(c.short || c.name);
+    b.title = c.name + ' · ' + BY_ID['b-' + c.id].list.length + ' 个知识点';
+    chipsEl.appendChild(b);
+  });
+
+  chipsEl.addEventListener('click', ev => {
+    const chip = ev.target.closest('.chip');
+    if (!chip) return;
+    const cat = chip.dataset.cat;
+    if (!cat) clearFilter();
+    else setFilter(cat);
+  });
+}
+
+function paintChips(){
+  chipsEl.querySelectorAll('.chip').forEach(c => {
+    c.classList.toggle('on', (c.dataset.cat || null) === state.filter);
+  });
+}
+
+function setFilter(cat){
+  state.filter = cat;
+  state.expanded.add(cat);
+  state.selected = null; state.query = ''; $('#q').value = '';
+  state.hits = null; hideHits();
+  closePanelSoft();
+  exitPath(true);
+  paintChips();
+  render();
+  const list = [ROOT, BY_ID['b-' + cat]].concat(BY_ID['b-' + cat].list);
+  fitNodes(list, { pad:54, maxK:1.1 });
+}
+
+function clearFilter(){
+  state.filter = null;
+  paintChips();
+  render();
+  fitAll();
+}
+
+/* ---- 搜索 ---- */
+const qEl = $('#q'), hitsEl = $('#hits');
+let qTimer = null;
+
+qEl.addEventListener('input', () => {
+  markInteracted();
+  clearTimeout(qTimer);
+  qTimer = setTimeout(runSearch, 90);
+});
+qEl.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter'){
+    const first = state.hits && [...state.hits].map(id => BY_ID[id]).find(n => n.kind === 'leaf');
+    if (first) selectNode(first);
+  }
+  if (ev.key === 'Escape'){ qEl.value = ''; runSearch(); qEl.blur(); }
+});
+
+function hideHits(){ hitsEl.classList.remove('show'); }
+
+function runSearch(){
+  const q = qEl.value.trim().toLowerCase();
+  state.query = q;
+  if (!q){
+    state.hits = null; hideHits(); render(); return;
+  }
+  const hits = new Set();
+  NODES.forEach(n => {
+    if (n.kind === 'root') return;
+    const hay = (n.label + ' ' + (n.title || '') + ' ' + n.desc + ' ' + (n.code || '')).toLowerCase();
+    if (hay.indexOf(q) >= 0) hits.add(n.id);
+  });
+  hits.forEach(id => { const n = BY_ID[id]; if (n.kind === 'leaf') state.expanded.add(n.cat); });
+  state.hits = hits.size ? hits : null;
+  if (hits.size){
+    setTimeout(() => fitNodes([...hits].map(id => BY_ID[id]), { pad:120, maxK:1.1, dur:420 }), 40);
+    hitsEl.innerHTML = '命中 <b>' + hits.size + '</b> 个节点 · 回车查看第一个';
+    hitsEl.classList.add('show');
+  } else {
+    hitsEl.innerHTML = '没有找到「' + esc(qEl.value.trim()) + '」';
+    hitsEl.classList.add('show');
+  }
+  render();
+}
+
+/* ---- 路径演示 ---- */
+const PATHS = {
+  push:{
+    title:'入栈链路',
+    ids:['push-1','push-2','push-3','push-4'],
+    steps:['入口 push(s,v)','① 判满','② ++top','③ 赋值']
+  },
+  pop:{
+    title:'出栈链路',
+    ids:['pop-1','pop-2','pop-3','pop-4'],
+    steps:['入口 pop(s,&v)','① 判空','② 取值','③ top--']
+  }
+};
+
+function startPath(kind){
+  const p = PATHS[kind];
+  if (!p) return;
+  if (state.path && state.path.kind === kind){ exitPath(); return; }
+  state.path = Object.assign({ kind, branch:'b-' + kind }, p);
+  state.query = ''; qEl.value = ''; state.hits = null; hideHits();
+  state.filter = null; paintChips();
+  state.expanded.add(kind);
+  state.selected = null;
+  closePanelSoft();
+
+  const ids = p.ids;
+  const list = [ROOT, BY_ID['b-' + kind]].concat(ids.map(id => BY_ID[id]));
+  render();
+  fitNodes(list, { pad:70, maxK:1.3 });
+
+  const bar = $('#pathbar');
+  $('#pbTitle').textContent = p.title;
+  const steps = $('#pbSteps');
+  steps.innerHTML = '';
+  p.steps.forEach((s, i) => {
+    if (i){ const sp = document.createElement('span'); sp.className = 'psep'; sp.textContent = '→'; steps.appendChild(sp); }
+    const b = document.createElement('button');
+    b.className = 'pstep';
+    b.type = 'button';
+    b.textContent = s;
+    b.addEventListener('click', () => selectNode(BY_ID[ids[i]]));
+    steps.appendChild(b);
+  });
+  bar.classList.add('show');
+  $('#btnPushPath').classList.toggle('on', kind === 'push');
+  $('#btnPopPath').classList.toggle('on', kind === 'pop');
+}
+
+function exitPath(silent){
+  if (!state.path) return;
+  state.path = null;
+  $('#pathbar').classList.remove('show');
+  $('#btnPushPath').classList.remove('on');
+  $('#btnPopPath').classList.remove('on');
+  if (!silent) render();
+}
+
+$('#btnPushPath').addEventListener('click', () => startPath('push'));
+$('#btnPopPath').addEventListener('click', () => startPath('pop'));
+$('#pbClose').addEventListener('click', () => { exitPath(); render(); });
+
+/* ---- 全部展开 / 收起 ---- */
+$('#btnExpandAll').addEventListener('click', () => {
+  exitPath(); state.filter = null; paintChips();
+  CATS.forEach(c => state.expanded.add(c.id));
+  render();
+  fitAll();
+  toast('已展开全部 ' + LEAVES.length + ' 个知识点，滚轮可缩放', 'ok');
+});
+
+$('#btnCollapse').addEventListener('click', () => {
+  exitPath();
+  state.expanded.clear();
+  state.selected = null; closePanelSoft();
+  render();
+  fitAll();
+});
+
+/* ---- 键盘 ---- */
+document.addEventListener('keydown', ev => {
+  if (ev.key === '/' && document.activeElement !== qEl){
+    ev.preventDefault(); qEl.focus(); qEl.select();
+  }
+  if (ev.key === 'Escape'){
+    if (document.activeElement === qEl){ qEl.value = ''; runSearch(); qEl.blur(); return; }
+    if (state.path){ exitPath(); render(); return; }
+    if (state.filter) { clearFilter(); return; }
+    if (panelOpen()) { closePanel(); return; }
+  }
+});
+
+/* ---- 尺寸变化 ---- */
+let interacted = false;
+function markInteracted(){ interacted = true; }
+stage.addEventListener('pointerdown', markInteracted, true);
+stage.addEventListener('wheel', markInteracted, true);
+
+function autoFit(){
+  if (interacted || state.selected || state.path || state.query) return;
+  fitAll(0);
+}
+new ResizeObserver(() => {
+  if (!interacted && !state.selected && !state.path && !state.query) fitAll(0);
+  else applyCam();
+}).observe(stage);
+window.addEventListener('resize', () => { applyCam(); });
+// 首屏布局稳定后再校准一次（字体、工具栏换行会改变画布高度）
+requestAnimationFrame(() => requestAnimationFrame(autoFit));
+setTimeout(autoFit, 350);
+window.addEventListener('load', autoFit);
+
+/* =====================================================================
+   8. 启动
+   ===================================================================== */
+buildChips();
+
+// 支持 ?e=all / ?e=push,pop / ?path=push / ?sel=id（便于分享与截图）
+const params = new URLSearchParams(location.search);
+const eParam = params.get('e');
+if (eParam === 'all') CATS.forEach(c => state.expanded.add(c.id));
+else if (eParam) eParam.split(',').forEach(c => { if (CAT[c]) state.expanded.add(c); });
+
+render();
+applyCam();
+fitAll(0);
+
+
+// 首次访问的小提示
+setTimeout(() => {
+  if (!state.selected && !state.path && !state.query){
+    const b = BY_ID['b-push'];
+    if (b && !state.expanded.size){
+      b.el.classList.add('sel');
+      setTimeout(() => { if (!state.selected) b.el.classList.remove('sel'); }, 2400);
+    }
+  }
+}, 1400);
+
+if (params.get('q')){ qEl.value = params.get('q'); runSearch(); }
+if (params.get('path')) startPath(params.get('path'));
+else if (params.get('focus') && BY_ID[params.get('focus')]) focusNode(BY_ID[params.get('focus')]);
+else if (params.get('sel') && BY_ID[params.get('sel')]) selectNode(BY_ID[params.get('sel')]);
+
+window.__graph = { NODES, EDGES, state, cam, fitAll, startPath, selectNode };
+})();
+</script>
+</body>
+</html>

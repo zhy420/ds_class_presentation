@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="顺序栈（SeqStack）插入与删除的可交互可视化演示：入栈、出栈、取栈顶、判空判满，同步高亮 C 源码。">
+<title>顺序栈可视化实验台 · 插入与删除</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#E9EEF2;
+  --surface:#FFFFFF;
+  --ink:#15202B;
+  --muted:#5A6B7A;
+  --line:#D3DCE4;
+  --accent:#0E7490;
+  --accent-soft:#E2F0F4;
+  --push:#15803D;
+  --pop:#C2410C;
+  --err:#DC2626;
+  --code-bg:#0D1B24;
+  --code-ink:#D6E4EC;
+  --code-dim:#5F7A8A;
+  --code-kw:#7DD3FC;
+  --code-fn:#6EE7B7;
+  --code-num:#FBBF24;
+  --code-cm:#64748B;
+  --code-st:#F0ABFC;
+  --hl:#2A3E4C;
+  --radius:14px;
+  --shadow:0 1px 2px rgba(21,32,43,.06),0 8px 24px rgba(21,32,43,.07);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans SC",system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+.mono{font-family:"JetBrains Mono","Noto Sans SC",ui-monospace,SFMono-Regular,Consolas,monospace}
+.wrap{max-width:1220px;margin:0 auto;padding:26px 22px 56px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ===== 顶部 ===== */
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.brand h1{margin:0;font-size:26px;font-weight:900;letter-spacing:.01em}
+.brand .sub{color:var(--muted);font-size:13px;margin-top:3px}
+.badge{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--accent);color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
+.badge svg{flex:none}
+.chips{display:flex;gap:10px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px}
+.chip .k{color:var(--muted)}
+.chip .v{font-weight:700;font-size:15px;min-width:18px;text-align:center}
+.chip.st-empty .v{color:var(--muted)}
+.chip.st-full .v{color:var(--pop)}
+.chip.st-ok .v{color:var(--push)}
+
+/* ===== 主区 ===== */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:18px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+
+/* 栈存储视图 */
+.stage{padding:20px}
+.stage-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+.stage-head h2{margin:0;font-size:17px}
+.stage-head .hint{color:var(--muted);font-size:12.5px}
+.cells-scroll{overflow-x:auto;padding:6px 0 26px}
+.track{position:relative;display:flex;gap:10px;width:max-content;margin:0 auto;padding:34px 0 6px 40px}
+.ptr{position:absolute;top:0;left:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--accent);font:600 12px/1.2 "JetBrains Mono","Noto Sans SC",monospace;white-space:nowrap;pointer-events:none;z-index:2;transition:left .38s cubic-bezier(.3,.8,.3,1)}
+.base{position:absolute;bottom:-24px;left:0;transform:translateX(-50%);color:var(--muted);font:500 11px "JetBrains Mono","Noto Sans SC",monospace;white-space:nowrap;pointer-events:none;text-align:center}
+.base::before{content:'';display:block;width:1px;height:9px;background:var(--line);margin:0 auto 3px}
+.cells{display:flex;gap:10px}
+.slot{width:62px;height:66px;border:1.5px dashed #B9C6D0;border-radius:10px;background:#FBFDFE;display:flex;align-items:center;justify-content:center;position:relative;color:var(--muted);flex:none;transition:border-color .2s,box-shadow .2s}
+.slot .idx{position:absolute;left:6px;top:5px;font:500 10px "JetBrains Mono","Noto Sans SC",monospace;color:#9AAAB7}
+.slot .val{font:700 21px "JetBrains Mono","Noto Sans SC",monospace;color:var(--ink)}
+.slot.filled{border-style:solid;border-color:var(--accent);background:#FFFFFF;box-shadow:0 2px 0 rgba(14,116,144,.16)}
+.slot.top{box-shadow:0 0 0 2px var(--accent),0 2px 0 rgba(14,116,144,.16)}
+.slot.enter{animation:slotIn .42s cubic-bezier(.2,.8,.35,1.15)}
+.slot.leave{animation:slotOut .34s ease forwards}
+@keyframes slotIn{from{transform:translateY(-16px) scale(.55);opacity:0}}
+@keyframes slotOut{to{transform:translateY(12px) scale(.72);opacity:0}}
+.legend{display:flex;gap:18px;margin-top:10px;padding-top:12px;border-top:1px dashed var(--line);color:var(--muted);font-size:12px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .sw{width:14px;height:14px;border-radius:4px;display:inline-block;flex:none}
+.sw-solid{background:var(--accent)}
+.sw-ghost{border:1.5px dashed #B9C6D0;background:#FBFDFE}
+.sw-top{box-shadow:0 0 0 2px var(--accent);background:#fff}
+
+/* 代码面板 */
+.code{overflow:hidden}
+.code-head{display:flex;align-items:center;gap:7px;background:var(--code-bg);padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none}
+.dot.r{background:#FF5F57}
+.dot.y{background:#FEBC2E}
+.dot.g{background:#28C840}
+.code-head .file{margin-left:8px;color:var(--code-dim);font:500 12px "JetBrains Mono","Noto Sans SC",monospace}
+.code-body{background:var(--code-bg);padding:10px 0 16px;max-height:566px;overflow:auto}
+.c-line{display:flex;padding:1px 14px 1px 0;color:var(--code-ink);font:400 13px/1.75 "JetBrains Mono","Noto Sans SC",monospace;transition:background .18s}
+.c-line.hl{background:var(--hl)}
+.c-line.hl .ln{color:var(--code-num)}
+.ln{width:44px;flex:none;text-align:right;padding-right:14px;color:var(--code-dim);user-select:none}
+.c-line code{white-space:pre}
+.c-kw{color:var(--code-kw)}
+.c-fn{color:var(--code-fn)}
+.c-num{color:var(--code-num)}
+.c-cm{color:var(--code-cm);font-style:italic}
+.c-st{color:var(--code-st)}
+.c-hash{color:var(--code-num)}
+
+/* 控制区 */
+.controls{padding:16px 20px;display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;margin-top:18px}
+.ctl-group{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.ctl-group label{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:5px}
+input[type=number]{width:110px;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:600 15px "JetBrains Mono","Noto Sans SC",monospace;background:#fff;color:var(--ink);outline:none}
+input[type=number]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(14,116,144,.15)}
+.btn{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font:600 13.5px "Noto Sans SC","Microsoft YaHei",sans-serif;cursor:pointer;transition:transform .06s,background .15s,border-color .15s,color .15s}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
+.btn svg{flex:none}
+.btn.push{background:var(--push);border-color:var(--push);color:#fff}
+.btn.push:hover{background:#1A9350;color:#fff}
+.btn.pop{background:var(--pop);border-color:var(--pop);color:#fff}
+.btn.pop:hover{background:#D1540F;color:#fff}
+.btn.demo{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.demo:hover{background:#0F8AA8;color:#fff}
+
+/* 运行记录 */
+.log{margin-top:18px}
+.log-head{display:flex;align-items:center;gap:7px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700}
+.log-head .dots{display:flex;gap:5px;margin-right:6px}
+.log-head .d{width:9px;height:9px;border-radius:50%;background:var(--line)}
+#logList{list-style:none;margin:0;padding:10px 16px 16px;max-height:284px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.log-line{display:flex;gap:12px;font:400 12.5px/1.65 "JetBrains Mono","Noto Sans SC",monospace;color:var(--ink)}
+.log-line .lt{color:#9AAAB7;flex:none}
+.log-line.err{color:var(--err)}
+.log-line.err .lt{color:var(--err)}
+.log-line.push{color:var(--accent)}
+.log-line.pop{color:var(--pop)}
+.log-line.init{color:var(--push)}
+.log-line.peek,.log-line.print,.log-line.info{color:var(--muted)}
+
+/* 提示条 */
+#toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-16px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font:600 13px "Noto Sans SC","Microsoft YaHei",sans-serif;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;box-shadow:0 8px 24px rgba(21,32,43,.25);max-width:80vw}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.ok{background:var(--push)}
+#toast.err{background:var(--err)}
+
+.foot{margin-top:26px;color:var(--muted);font-size:12px;text-align:center;line-height:1.8}
+.foot code{font-family:"JetBrains Mono","Noto Sans SC",monospace}
+
+@media (prefers-reduced-motion:reduce){
+  .ptr,.base,.slot.enter,.slot.leave,.btn,#toast{transition:none!important;animation:none!important}
+}
+@media (max-width:920px){
+  .main{grid-template-columns:1fr}
+  .code-body{max-height:none}
+}
+@media (max-width:768px){
+  .wrap{padding:18px 14px 40px}
+  .brand h1{font-size:22px}
+  .slot{width:46px;height:52px}
+  .slot .val{font-size:16px}
+  .c-line{font-size:11.5px}
+  .controls{flex-direction:column;align-items:stretch}
+  .ctl-group{width:100%}
+  .ctl-group input[type=number]{flex:1;width:auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== 顶部：标题 + 状态 ===== -->
+  <header class="top">
+    <div class="brand">
+      <h1>顺序栈可视化实验台</h1>
+      <div class="sub">基于 C 顺序栈实现 · 插入（入栈）与删除（出栈）· 数据只在一端（栈顶）进出</div>
+    </div>
+    <div class="badge">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v11M4.5 9 8 12.5 11.5 9M2.5 14.5h11"/></svg>
+      后进先出 · LIFO
+    </div>
+  </header>
+
+  <div class="chips" style="margin-bottom:18px">
+    <div class="chip"><span class="k">容量</span><span class="v mono" id="chCap">8</span></div>
+    <div class="chip"><span class="k">栈长</span><span class="v mono" id="chLen">0</span></div>
+    <div class="chip"><span class="k">top 下标</span><span class="v mono" id="chTop">-1</span></div>
+    <div class="chip st-empty" id="chState"><span class="k">状态</span><span class="v" id="chStateV">空栈</span></div>
+  </div>
+
+  <div class="main">
+
+    <!-- ===== 左：栈存储视图 ===== -->
+    <section class="card stage">
+      <div class="stage-head">
+        <h2>顺序栈存储视图</h2>
+        <span class="hint">数组 data[capacity] · 蓝色高亮为当前栈顶元素，指针随 top 移动</span>
+      </div>
+      <div class="cells-scroll">
+        <div class="track" id="track">
+          <div class="ptr" id="ptr" aria-hidden="true">
+            <svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l5 5 5-5"/></svg>
+            <span id="ptrLabel">top = -1</span>
+          </div>
+          <div class="cells" id="cells" role="img" aria-label="顺序栈数组视图"></div>
+          <div class="base" id="base">栈底</div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="sw sw-solid"></i>已入栈元素</span>
+        <span><i class="sw sw-ghost"></i>空闲单元</span>
+        <span><i class="sw sw-top"></i>栈顶（data[top]）</span>
+      </div>
+    </section>
+
+    <!-- ===== 右：C 源码面板 ===== -->
+    <section class="card code">
+      <div class="code-head">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="file">SeqStack.c</span>
+      </div>
+      <div class="code-body" id="codeBody" aria-label="C 源码，当前操作对应行会高亮"></div>
+    </section>
+
+  </div>
+
+  <!-- ===== 控制区 ===== -->
+  <section class="card controls" aria-label="操作控制">
+    <div class="ctl-group">
+      <label>入栈值
+        <input type="number" id="val" placeholder="留空随机" min="-999" max="999" step="1">
+      </label>
+      <button class="btn push" id="btnPush" type="button">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5"/><path d="M2.5 13.5h11"/></svg>
+        入栈 push
+      </button>
+      <button class="btn pop" id="btnPop" type="button">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 14V6M4.5 9.5 8 6l3.5 3.5"/><path d="M2.5 2.5h11"/></svg>
+        出栈 pop
+      </button>
+      <button class="btn" id="btnPeek" type="button">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>
+        取栈顶
+      </button>
+      <button class="btn" id="btnPrint" type="button">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5 6 7 2.5 10.5"/><path d="M8 12h5.5"/></svg>
+        打印栈
+      </button>
+    </div>
+    <div class="ctl-group">
+      <label>容量（1–20）
+        <input type="number" id="cap" min="1" max="20" step="1" value="8">
+      </label>
+      <button class="btn" id="btnCap" type="button">设置容量</button>
+      <button class="btn demo" id="btnDemo" type="button">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.5v9l7-4.5z"/></svg>
+        <span id="demoLabel">一键演示</span>
+      </button>
+      <button class="btn" id="btnReset" type="button">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 1.5v3h-3"/></svg>
+        重置
+      </button>
+    </div>
+  </section>
+
+  <!-- ===== 运行记录 ===== -->
+  <section class="card log" aria-label="运行记录">
+    <div class="log-head">
+      <span class="dots"><i class="d"></i><i class="d"></i><i class="d"></i></span>
+      运行记录（对应 C 程序输出）
+    </div>
+    <ul id="logList"></ul>
+  </section>
+
+  <footer class="foot">
+    实现自《顺序栈的插入与删除.cpp》&nbsp;·&nbsp;入栈 <code>s-&gt;data[++s-&gt;top] = v</code>　出栈 <code>*v = s-&gt;data[s-&gt;top--]</code>　判空 <code>top == -1</code>　判满 <code>top == capacity-1</code>
+  </footer>
+
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ===== 状态 ===== */
+  var state = { capacity: 8, data: [], top: -1, busy: false };
+
+  /* ===== DOM ===== */
+  var $ = function(s){ return document.querySelector(s); };
+  var cellsEl = $('#cells'), trackEl = $('#track'), ptrEl = $('#ptr'), ptrLabel = $('#ptrLabel'), baseEl = $('#base');
+  var codeBody = $('#codeBody'), logList = $('#logList'), toastEl = $('#toast');
+  var valInput = $('#val'), capInput = $('#cap');
+  var btnPush = $('#btnPush'), btnPop = $('#btnPop'), btnPeek = $('#btnPeek'), btnPrint = $('#btnPrint');
+  var btnCap = $('#btnCap'), btnDemo = $('#btnDemo'), btnReset = $('#btnReset'), demoLabel = $('#demoLabel');
+  var chCap = $('#chCap'), chLen = $('#chLen'), chTop = $('#chTop'), chState = $('#chState'), chStateV = $('#chStateV');
+
+  var sleep = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+  var rand = function(){ return Math.floor(Math.random() * 90) + 10; };
+  var clamp = function(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); };
+
+  /* ===== C 源码（分组用于操作时高亮） ===== */
+  var CODE = [
+    { t:'#include <stdio.h>', g:null },
+    { t:'#include <stdlib.h>', g:null },
+    { t:'', g:null },
+    { t:'typedef struct {              // 顺序栈结构体', g:null },
+    { t:'    int *data;                // 存放元素的数组', g:null },
+    { t:'    int top;                  // 栈顶下标，空栈为 -1', g:null },
+    { t:'    int capacity;             // 栈容量', g:null },
+    { t:'} SeqStack;', g:null },
+    { t:'', g:null },
+    { t:'void initStack(SeqStack *s, int cap) {   // 初始化', g:'init' },
+    { t:'    s->data = (int*)malloc(sizeof(int) * cap);', g:'init' },
+    { t:'    s->top = -1;                          // 空栈：top = -1', g:'init' },
+    { t:'    s->capacity = cap;', g:'init' },
+    { t:'}', g:'init' },
+    { t:'', g:null },
+    { t:'int empty(SeqStack *s) {                  // 判空', g:'empty' },
+    { t:'    return s->top == -1;', g:'empty' },
+    { t:'}', g:'empty' },
+    { t:'', g:null },
+    { t:'int full(SeqStack *s) {                   // 判满', g:'full' },
+    { t:'    return s->top == s->capacity - 1;', g:'full' },
+    { t:'}', g:'full' },
+    { t:'', g:null },
+    { t:'int push(SeqStack *s, int v) {            // 入栈', g:'push' },
+    { t:'    if (full(s)) {', g:'push' },
+    { t:'        printf("栈满，入栈失败\\n");', g:'push' },
+    { t:'        return 0;', g:'push' },
+    { t:'    }', g:'push' },
+    { t:'    s->data[++s->top] = v;                // top 先加一，再存值', g:'push' },
+    { t:'    return 1;', g:'push' },
+    { t:'}', g:'push' },
+    { t:'', g:null },
+    { t:'int pop(SeqStack *s, int *v) {            // 出栈', g:'pop' },
+    { t:'    if (empty(s)) {', g:'pop' },
+    { t:'        printf("栈空，出栈失败\\n");', g:'pop' },
+    { t:'        return 0;', g:'pop' },
+    { t:'    }', g:'pop' },
+    { t:'    *v = s->data[s->top--];               // 先取值，top 再减一', g:'pop' },
+    { t:'    return 1;', g:'pop' },
+    { t:'}', g:'pop' },
+    { t:'', g:null },
+    { t:'int getTop(SeqStack *s, int *v) {         // 取栈顶', g:'peek' },
+    { t:'    if (empty(s)) return 0;', g:'peek' },
+    { t:'    *v = s->data[s->top];', g:'peek' },
+    { t:'    return 1;', g:'peek' },
+    { t:'}', g:'peek' },
+    { t:'', g:null },
+    { t:'void printStack(SeqStack *s) {            // 打印（顶 → 底）', g:'print' },
+    { t:'    for (int i = s->top; i >= 0; i--)', g:'print' },
+    { t:'        printf("%d ", s->data[i]);', g:'print' },
+    { t:'    printf("\\n");', g:'print' },
+    { t:'}', g:'print' }
+  ];
+
+  /* ===== C 语法高亮 ===== */
+  function esc(s){
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function cHighlight(line){
+    if(line === '') return '';
+    var re = /(\/\/.*$)|("(?:[^"\\\n]|\\.)*")|(#[a-zA-Z_]\w*)|(\b\d+\b)|(\b(?:typedef|struct|int|void|return|if|sizeof|SeqStack)\b)|(\b(?:initStack|empty|full|push|pop|getTop|printStack|printf|malloc|free|scanf)\b)|([A-Za-z_]\w*)/g;
+    var out = '', last = 0, m;
+    while((m = re.exec(line))){
+      out += esc(line.slice(last, m.index));
+      if(m[1]) out += '<span class="c-cm">' + esc(m[1]) + '</span>';
+      else if(m[2]) out += '<span class="c-st">' + esc(m[2]) + '</span>';
+      else if(m[3]) out += '<span class="c-hash">' + esc(m[3]) + '</span>';
+      else if(m[4]) out += '<span class="c-num">' + esc(m[4]) + '</span>';
+      else if(m[5]) out += '<span class="c-kw">' + esc(m[5]) + '</span>';
+      else if(m[6]) out += '<span class="c-fn">' + esc(m[6]) + '</span>';
+      else out += esc(m[0]);
+      last = m.index + m[0].length;
+    }
+    out += esc(line.slice(last));
+    return out;
+  }
+
+  var activeGroup = null;
+  function hl(g){
+    activeGroup = g;
+    renderCode();
+  }
+  function renderCode(){
+    codeBody.innerHTML = '';
+    CODE.forEach(function(ln, i){
+      var d = document.createElement('div');
+      d.className = 'c-line' + (activeGroup && ln.g === activeGroup ? ' hl' : '');
+      var n = document.createElement('span'); n.className = 'ln'; n.textContent = i + 1;
+      var c = document.createElement('code'); c.innerHTML = cHighlight(ln.t);
+      d.appendChild(n); d.appendChild(c);
+      codeBody.appendChild(d);
+    });
+  }
+
+  /* ===== 记录与提示 ===== */
+  function log(msg, cls){
+    var li = document.createElement('li');
+    li.className = 'log-line ' + (cls || 'info');
+    var t = document.createElement('span'); t.className = 'lt';
+    t.textContent = new Date().toLocaleTimeString('zh-CN', { hour12:false });
+    var m = document.createElement('span'); m.className = 'lm'; m.textContent = msg;
+    li.appendChild(t); li.appendChild(m);
+    logList.appendChild(li);
+    logList.scrollTop = logList.scrollHeight;
+  }
+  var toastTimer = null;
+  function toast(msg, cls){
+    toastEl.textContent = msg;
+    toastEl.className = 'toast show ' + (cls || '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 1800);
+  }
+
+  /* ===== 渲染 ===== */
+  function renderCells(){
+    cellsEl.innerHTML = '';
+    for(var i = 0; i < state.capacity; i++){
+      var slot = document.createElement('div');
+      slot.className = 'slot' + (i <= state.top ? ' filled' : '');
+      if(i === state.top) slot.classList.add('top');
+      var idx = document.createElement('span'); idx.className = 'idx'; idx.textContent = i;
+      slot.appendChild(idx);
+      if(i <= state.top){
+        var v = document.createElement('span'); v.className = 'val'; v.textContent = state.data[i];
+        slot.appendChild(v);
+      }
+      cellsEl.appendChild(slot);
+    }
+  }
+  function placePointer(animate){
+    var PAD = 40;
+    var gap = parseFloat(getComputedStyle(trackEl).columnGap) || 10;
+    var first = cellsEl.firstElementChild;
+    var w = first ? first.offsetWidth : 62;
+    var unit = w + gap;
+    var x = PAD + (state.top + 0.5) * unit;
+    ptrEl.style.transition = animate ? 'left .38s cubic-bezier(.3,.8,.3,1)' : 'none';
+    ptrEl.style.left = Math.max(x, PAD + 0.5 * unit) + 'px';
+    ptrLabel.textContent = state.top >= 0 ? ('top = ' + state.top) : 'top = -1（空栈）';
+    baseEl.style.left = (PAD + 0.5 * unit) + 'px';
+  }
+  function updateStatus(){
+    chCap.textContent = state.capacity;
+    chLen.textContent = state.data.length;
+    chTop.textContent = state.top;
+    if(state.top === -1){ chStateV.textContent = '空栈'; chState.className = 'chip st-empty'; }
+    else if(state.top === state.capacity - 1){ chStateV.textContent = '已满'; chState.className = 'chip st-full'; }
+    else { chStateV.textContent = '正常'; chState.className = 'chip st-ok'; }
+  }
+
+  /* ===== 核心操作 ===== */
+  function doInit(cap){
+    state.capacity = cap; state.data = []; state.top = -1;
+    capInput.value = cap;
+    hl('init');
+    log('initStack(capacity=' + cap + ')  →  data 分配，top = -1', 'init');
+    renderCells(); updateStatus(); placePointer(false);
+  }
+  function doPush(raw){
+    if(state.top >= state.capacity - 1){
+      hl('push'); toast('栈满，入栈失败', 'err');
+      log('push() 失败：栈已满（full(s) 为真）', 'err');
+      return;
+    }
+    var v;
+    if(raw !== undefined) v = raw;
+    else {
+      v = valInput.value.trim() === '' ? rand() : Number(valInput.value);
+    }
+    var idx = state.top + 1;
+    state.data.push(v); state.top++;
+    hl('push');
+    log('push(' + v + ')  →  data[++top] = data[' + state.top + '] = ' + v, 'push');
+    renderCells(); updateStatus(); placePointer(true);
+    var slot = cellsEl.children[idx];
+    if(slot) slot.classList.add('enter');
+    valInput.value = '';
+  }
+  function doPop(){
+    if(state.top < 0){
+      hl('pop'); toast('栈空，出栈失败', 'err');
+      log('pop() 失败：栈已空（empty(s) 为真）', 'err');
+      return;
+    }
+    var v = state.data[state.top];
+    var idx = state.top;
+    state.data.pop(); state.top--;
+    hl('pop');
+    log('pop()  →  取出 ' + v + '（原 data[top]），top 减一', 'pop');
+    var slot = cellsEl.children[idx];
+    if(slot) slot.classList.add('leave');
+    placePointer(true); updateStatus();
+    sleep(360).then(renderCells);
+  }
+  function doPeek(){
+    hl('peek');
+    if(state.top < 0){
+      toast('栈空，无栈顶元素', 'err');
+      log('getTop() 失败：栈为空', 'err');
+      return;
+    }
+    var v = state.data[state.top];
+    toast('栈顶元素：' + v, 'ok');
+    log('getTop()  →  栈顶元素 = ' + v + '（不弹出）', 'peek');
+  }
+  function doPrint(){
+    hl('print');
+    var s = state.top < 0 ? '（空栈）' : state.data.slice().reverse().join('  ');
+    log('printStack()  →  栈（顶 → 底）：' + s, 'print');
+  }
+
+  /* ===== 一键演示（对应 C main 流程） ===== */
+  async function demo(){
+    if(state.busy){
+      state.busy = false;
+      setBusy(false);
+      demoLabel.textContent = '一键演示';
+      return;
+    }
+    state.busy = true;
+    setBusy(true);
+    demoLabel.textContent = '停止演示';
+    await sleep(260);
+    doInit(5);
+    await sleep(680);
+    var seq = [11, 22, 33, 44, 55];
+    for(var i = 0; i < seq.length; i++){
+      if(!state.busy) break;
+      doPush(seq[i]);
+      await sleep(620);
+    }
+    if(state.busy){ doPush(66); await sleep(620); }   // 栈满 → 入栈失败
+    for(var j = 0; j < 2 && state.busy; j++){ doPop(); await sleep(620); }
+    if(state.busy){ doPush(66); await sleep(620); doPush(77); await sleep(620); }
+    if(state.busy) doPrint();
+    await sleep(420);
+    state.busy = false;
+    setBusy(false);
+    demoLabel.textContent = '一键演示';
+  }
+
+  function setBusy(b){
+    [btnPush, btnPop, btnPeek, btnPrint, btnCap, btnReset, valInput, capInput].forEach(function(el){
+      el.disabled = b;
+    });
+  }
+
+  /* ===== 事件绑定 ===== */
+  btnPush.addEventListener('click', function(){ doPush(); });
+  btnPop.addEventListener('click', doPop);
+  btnPeek.addEventListener('click', doPeek);
+  btnPrint.addEventListener('click', doPrint);
+  btnCap.addEventListener('click', function(){
+    var c = clamp(parseInt(capInput.value, 10) || 8, 1, 20);
+    doInit(c);
+  });
+  btnReset.addEventListener('click', function(){ doInit(state.capacity); });
+  btnDemo.addEventListener('click', demo);
+  valInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') doPush(); });
+  capInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') btnCap.click(); });
+  window.addEventListener('resize', function(){ placePointer(false); });
+
+  /* ===== 启动 ===== */
+  renderCode();
+  doInit(8);
+  log('实验台就绪：容量 8，空栈（top = -1）。可手动操作，或点「一键演示」自动跑一遍主流程。', 'info');
+})();
+</script>
+</body>
+</html>
