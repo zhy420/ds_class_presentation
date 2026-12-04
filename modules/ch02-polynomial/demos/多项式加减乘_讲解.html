@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一元多项式的加、减、乘 · 单链表实现讲解</title>
+<style>
+:root{
+  --paper:#FFFCF5; --paper2:#F6F1E6; --ink:#282830; --ink2:#5C574F; --ink3:#8A827A;
+  --accent:#C45A3A; --accent-soft:rgba(196,90,58,.14); --teal:#3A6E64; --teal-soft:rgba(58,110,100,.14);
+  --line:#E5DDD0; --code-bg:#262830; --code-ink:#EBE8E1;
+  --sans:"PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans SC",system-ui,sans-serif;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif;
+  --mono:"JetBrains Mono","Cascadia Code",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.7;font-size:16px}
+a{color:inherit}
+code,pre{font-family:var(--mono)}
+sup{font-size:.7em}
+
+/* ===== 导航 ===== */
+nav{position:sticky;top:0;z-index:50;background:rgba(255,252,245,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav-inner{max-width:1120px;margin:0 auto;padding:0 32px;height:58px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:1px}
+.brand i{display:inline-block;width:10px;height:10px;background:var(--accent);border-radius:50%}
+.nav-links{display:flex;gap:4px}
+.nav-links a{text-decoration:none;font-size:14px;color:var(--ink2);padding:6px 12px;border-radius:6px;transition:all .2s}
+.nav-links a:hover{background:var(--accent-soft);color:var(--accent)}
+
+/* ===== 版式 ===== */
+.wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+.hero{padding:88px 0 56px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:13px;letter-spacing:4px;color:var(--ink3);text-transform:uppercase;margin-bottom:18px}
+h1{font-family:var(--serif);font-size:52px;line-height:1.15;font-weight:700;letter-spacing:1px}
+.hero-sub{font-size:22px;color:var(--accent);margin-top:14px;font-weight:500}
+.hero-desc{margin-top:22px;max-width:640px;color:var(--ink2);font-size:17px}
+.hero-poly{display:flex;gap:48px;margin-top:36px;flex-wrap:wrap}
+.hero-poly .pp{font-family:var(--serif);font-size:24px;color:var(--ink)}
+.hero-poly .pp b{color:var(--teal);font-weight:600;margin-right:12px}
+section{padding:72px 0;border-bottom:1px solid var(--line)}
+.sec-head{display:flex;align-items:baseline;gap:18px;margin-bottom:10px}
+.sec-num{font-family:var(--mono);font-size:15px;color:var(--accent);letter-spacing:2px}
+h2{font-family:var(--serif);font-size:32px;font-weight:700}
+.sec-lead{color:var(--ink2);font-size:17px;max-width:760px;margin-bottom:34px}
+.grid{display:grid;gap:32px}
+.g-2{grid-template-columns:1fr 1fr}
+.g-3-2{grid-template-columns:3fr 2fr}
+.g-2-3{grid-template-columns:2fr 3fr}
+@media (max-width:860px){.g-2,.g-3-2,.g-2-3{grid-template-columns:1fr}.nav-links{display:none}h1{font-size:38px}}
+
+/* ===== 代码块 ===== */
+.code{position:relative;background:var(--code-bg);color:var(--code-ink);border-radius:10px;font-size:14px;line-height:1.6;overflow:auto}
+.code pre{padding:18px 20px;white-space:pre}
+.code.full pre{padding:22px 24px;font-size:13.5px;line-height:1.65;max-height:640px}
+.code .ln{position:sticky;left:0;display:inline-block;width:2.4em;color:#5B6070;text-align:right;padding-right:1.2em;user-select:none;background:var(--code-bg)}
+.tok-k{color:#7FB3FF}.tok-t{color:#9CD3A4}.tok-c{color:#7D8797;font-style:italic}.tok-s{color:#E6C07B}.tok-n{color:#F2A97E}.tok-f{color:#C9D1D9;font-weight:600}.tok-p{color:#D7A5C4}
+.copy{position:absolute;top:10px;right:10px;background:rgba(255,255,255,.08);color:#EBE8E1;border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:var(--sans)}
+.copy:hover{background:rgba(255,255,255,.16)}
+.code-cap{font-size:13px;color:var(--ink3);margin:0 0 8px 2px;letter-spacing:.5px}
+
+/* ===== 讲解要点 ===== */
+.points{list-style:none;display:flex;flex-direction:column;gap:14px}
+.points li{display:flex;gap:14px;align-items:flex-start;color:var(--ink2)}
+.points li i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-style:normal;font-weight:700;font-size:13px;display:grid;place-items:center;margin-top:4px}
+.points li b{color:var(--ink)}
+.note{border-left:3px solid var(--accent);padding:10px 16px;background:var(--accent-soft);border-radius:0 8px 8px 0;color:var(--ink2);font-size:15px}
+.note.teal{border-color:var(--teal);background:var(--teal-soft)}
+
+/* ===== 链表图 ===== */
+.list-viz{display:flex;align-items:center;gap:0;flex-wrap:nowrap;overflow-x:auto;padding:8px 0 18px}
+.node{display:flex;flex-direction:column;align-items:center}
+.node .label{font-size:12px;color:var(--ink3);margin-bottom:6px;letter-spacing:1px}
+.cells{display:flex;border:1.5px solid var(--ink);border-radius:3px;overflow:hidden;background:#fff}
+.cell{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0;min-width:44px;height:52px;font-family:var(--mono);font-size:15px;font-weight:600}
+.cell small{font-size:10px;font-weight:400;color:var(--ink3);margin-bottom:1px;font-family:var(--sans)}
+.cell.coef{background:var(--accent-soft);color:var(--accent)}
+.cell.expn{background:var(--teal-soft);color:var(--teal)}
+.cell.next{background:#fff;color:var(--ink);min-width:34px}
+.cells.head .cell{background:#ECE8E1;color:var(--ink);min-width:78px;font-family:var(--sans);font-weight:500;font-size:13px}
+.arrow{display:flex;align-items:center;margin:0 4px;color:var(--ink);position:relative;flex:none}
+.arrow svg{display:block}
+.null-tail{font-family:var(--mono);font-size:13px;color:var(--ink3);margin-left:6px}
+.viz-caption{font-size:13px;color:var(--ink3);margin-top:6px}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--ink2);margin-top:12px;flex-wrap:wrap}
+.legend span i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-2px;border:1px solid transparent}
+.lg-coef{background:#E8A58F;border-color:var(--accent)}
+.lg-expn{background:#8FB8AE;border-color:var(--teal)}
+.lg-next{background:#fff;border-color:var(--ink)}
+.lg-head{background:#D9D3C7;border-color:var(--ink)}
+
+/* ===== 交互演示 ===== */
+.demo{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.demo-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.demo-title h4{font-family:var(--serif);font-size:18px;font-weight:700}
+.ctrl{display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:6px;padding:6px 14px;font-size:13px;cursor:pointer;font-family:var(--sans);transition:all .15s}
+.btn:hover{background:var(--accent);border-color:var(--accent)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent);background:transparent}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.step-count{font-family:var(--mono);font-size:13px;color:var(--ink3);min-width:70px;text-align:center}
+.tracks{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.track{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center}
+.track-name{font-family:var(--serif);font-weight:700;color:var(--ink2);font-size:15px}
+.terms{display:flex;flex-wrap:wrap;gap:8px;min-height:40px;align-items:center}
+.term{font-family:var(--serif);font-size:17px;padding:5px 12px;border-radius:6px;border:1px solid transparent;transition:all .25s;position:relative;background:#fff}
+.term .ptr{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:700;letter-spacing:.5px}
+.term.dim{opacity:.3}
+.term.pa{border-color:var(--accent);background:var(--accent-soft)}
+.term.pb{border-color:var(--teal);background:var(--teal-soft)}
+.term.pb .ptr{color:var(--teal)}
+.term.new{border-color:var(--accent);background:var(--accent);color:#fff;transform:scale(1.04)}
+.term.empty{color:var(--ink3);font-size:14px;font-family:var(--sans);border:1px dashed var(--line);padding:4px 12px}
+.term-btn{cursor:pointer}
+.term-btn:hover{border-color:var(--teal);background:var(--teal-soft)}
+.term-btn.sel{border-color:var(--teal);background:var(--teal);color:#fff}
+.demo-log{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:14px;color:var(--ink2);min-height:26px}
+.demo-log b{color:var(--accent)}
+.demo-log code{background:var(--paper2);padding:1px 6px;border-radius:4px;font-size:13px}
+.accum{margin-top:10px;font-size:14px;color:var(--ink3)}
+.console{background:#15171B;color:#DCE6DC;border-radius:10px;padding:20px 24px;font-size:14.5px;line-height:1.7;white-space:pre-wrap}
+.console .dim{color:#6F7A78}
+.console .hl{color:#F2C14E}
+
+/* ===== 流程 ===== */
+.flow{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.flow-box{border:1.5px solid var(--teal);background:var(--teal-soft);border-radius:8px;padding:12px 18px;text-align:center;font-size:15px}
+.flow-box.result{border-color:var(--accent);background:var(--accent-soft)}
+.flow-arrow{display:flex;align-items:center;gap:10px;padding:4px 0 4px 24px;color:var(--ink2);font-size:13px}
+.flow-arrow svg{flex:none}
+.flow-arrow .txt{color:var(--ink3)}
+
+/* ===== 结果 ===== */
+.results{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.res{padding:24px 26px;border-right:1px solid var(--line)}
+.res:last-child{border-right:0}
+.res .op{font-family:var(--mono);font-size:13px;color:var(--ink3);letter-spacing:2px}
+.res .val{font-family:var(--serif);font-size:19px;margin-top:8px;line-height:1.6}
+.res .val i{color:var(--accent);font-style:normal;font-weight:600}
+@media (max-width:860px){.results{grid-template-columns:1fr}.res{border-right:0;border-bottom:1px solid var(--line)}}
+
+/* ===== 小结 ===== */
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.sum-item{border-top:3px solid var(--accent);padding-top:18px}
+.sum-item:nth-child(2){border-color:var(--teal)}
+.sum-item h3{font-family:var(--serif);font-size:26px;margin-bottom:10px}
+.sum-item p{color:var(--ink2);font-size:15px}
+.improve{margin-top:36px;display:grid;grid-template-columns:180px 1fr;gap:20px;align-items:start}
+.improve .ttl{font-family:var(--serif);font-size:18px;font-weight:700;color:var(--ink3)}
+.improve ul{list-style:none;display:flex;flex-direction:column;gap:8px;color:var(--ink2);font-size:15px}
+.improve ul li::before{content:"→";color:var(--accent);margin-right:10px}
+@media (max-width:860px){.summary{grid-template-columns:1fr}.improve{grid-template-columns:1fr}}
+footer{padding:36px 0 60px;color:var(--ink3);font-size:13px;display:flex;justify-content:space-between}
+.formula{font-family:var(--serif)}
+.formula sup{color:var(--teal)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="brand"><i></i><span>多项式 · 单链表</span></div>
+    <div class="nav-links">
+      <a href="#struct">数据结构</a><a href="#build">建表与打印</a><a href="#add">加法</a><a href="#minus">减法</a><a href="#mult">乘法</a><a href="#run">运行结果</a><a href="#code">完整代码</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Data Structures · Linked List · C</div>
+    <h1>一元多项式的加、减、乘</h1>
+    <div class="hero-sub">用带头结点的单链表实现，按代码顺序逐函数讲解</div>
+    <p class="hero-desc">程序把每一项存成一个结点（系数、指数、后继指针），链表按指数降序排列。加法是一次双指针归并；减法和乘法都没有新写比较逻辑，而是化归到加法。</p>
+    <div class="hero-poly">
+      <div class="pp"><b>A(x)</b><span class="formula">3x<sup>5</sup> + 2x<sup>3</sup> + 5x + 7</span></div>
+      <div class="pp"><b>B(x)</b><span class="formula">x<sup>7</sup> + 6x<sup>6</sup> + 2.5x<sup>5</sup> + 7x<sup>4</sup> + 9x</span></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ===== 1 数据结构 ===== -->
+<section id="struct">
+  <div class="sec-head"><span class="sec-num">01</span><h2>一个结点存一项</h2></div>
+  <p class="sec-lead">结点里三个成员：<code>coef</code> 存系数，<code>expn</code> 存指数，<code>next</code> 指向下一项。头结点不存数据，只是链表的固定入口。</p>
+  <div class="grid g-3-2">
+    <div>
+      <div class="code-cap">struct 定义 · 第 4–8 行</div>
+      <div class="code"><pre id="code-struct"></pre></div>
+    </div>
+    <ul class="points">
+      <li><i>1</i><span><b>按指数降序排列。</b>这是后面所有运算的前提，调用者建表时就要保证。</span></li>
+      <li><i>2</i><span><b>头结点不存数据。</b>有了它，第一个结点的插入、删除和其它结点写法一致。</span></li>
+      <li><i>3</i><span><b>polynomial 就是指针。</b><code>typedef</code> 把 <code>lnode*</code> 起了别名，函数之间传的是链表头。</span></li>
+    </ul>
+  </div>
+  <div style="margin-top:40px">
+    <div class="code-cap">A(x) = 3x<sup>5</sup> + 2x<sup>3</sup> + 5x + 7 在内存中的样子</div>
+    <div class="list-viz" id="viz-A"></div>
+    <div class="legend">
+      <span><i class="lg-coef"></i>coef 系数</span>
+      <span><i class="lg-expn"></i>expn 指数</span>
+      <span><i class="lg-next"></i>next 指针</span>
+      <span><i class="lg-head"></i>头结点</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 2 建表与打印 ===== -->
+<section id="build">
+  <div class="sec-head"><span class="sec-num">02</span><h2>建表与打印</h2></div>
+  <p class="sec-lead"><code>initpoly</code> 只负责申请头结点；<code>lastadd</code> 是尾插法，先走到链尾再把新结点接上。按指数从高到低依次调用，链表自然就是降序的。</p>
+  <div class="grid g-2">
+    <div>
+      <div class="code-cap">initpoly / lastadd · 第 11–28 行</div>
+      <div class="code"><pre id="code-build"></pre></div>
+    </div>
+    <div>
+      <div class="code-cap">printpoly · 第 31–60 行</div>
+      <div class="code"><pre id="code-print"></pre></div>
+    </div>
+  </div>
+  <ul class="points" style="margin-top:28px">
+    <li><i>1</i><span><b>空表直接输出 0。</b><code>if(q == NULL) { printf("0\n"); return; }</code></span></li>
+    <li><i>2</i><span><b>first 标志控制符号。</b>首项只处理负号；后续项正数前写 "+"，负数前写 "-" 并把系数取绝对值，所以不会出现 "3x^5+-2x^3"。</span></li>
+    <li><i>3</i><span><b>%g 去掉多余的 0。</b>7 用 %f 会打印成 7.000000，用 %g 就是 7；2.5 仍然是 2.5。</span></li>
+    <li><i>4</i><span><b>指数分三种情况。</b>e==0 只打系数，e==1 打印 "x"，其余才打印 "x^e"。</span></li>
+  </ul>
+  <div class="note" style="margin-top:22px">小细节：系数为 1 时程序不做特殊处理，所以 B 的首项会被打印成 <code>1x^7</code> 而不是 <code>x^7</code>。这并不算错，只是不够“数学味”。</div>
+</section>
+
+<!-- ===== 3 加法 ===== -->
+<section id="add">
+  <div class="sec-head"><span class="sec-num">03</span><h2>加法：双指针归并</h2></div>
+  <p class="sec-lead"><code>pa</code>、<code>pb</code> 分别指向 A、B 的当前项，每一轮比较指数：指数大的那项一定是结果里最大的，先接到 C 的尾部；指数相同则系数相加，和为零就丢弃。循环结束后，把没走完那条链的剩余项依次接上。</p>
+  <div class="grid g-2-3">
+    <div>
+      <div class="code-cap">addpoly · 第 63–126 行（整理后）</div>
+      <div class="code"><pre id="code-add"></pre></div>
+    </div>
+    <div class="demo">
+      <div class="demo-title">
+        <h4>逐步演示 A + B</h4>
+        <div class="ctrl">
+          <button class="btn ghost" id="add-reset">重置</button>
+          <button class="btn ghost" id="add-prev">上一步</button>
+          <button class="btn" id="add-next">下一步</button>
+          <span class="step-count" id="add-count">0 / 0</span>
+        </div>
+      </div>
+      <div class="tracks">
+        <div class="track"><span class="track-name">A</span><div class="terms" id="add-A"></div></div>
+        <div class="track"><span class="track-name">B</span><div class="terms" id="add-B"></div></div>
+        <div class="track" style="margin-top:6px"><span class="track-name">C</span><div class="terms" id="add-C"></div></div>
+      </div>
+      <div class="demo-log" id="add-log"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4 减法 ===== -->
+<section id="minus">
+  <div class="sec-head"><span class="sec-num">04</span><h2>减法：化为 A + (−B)</h2></div>
+  <p class="sec-lead">先把 B 的每一项复制到临时链表 D，只把系数取成负数，然后直接调用 <code>addpoly(A, D, C)</code>。减法里没有一行比较指数的代码。</p>
+  <div class="grid g-2">
+    <div>
+      <div class="code-cap">minuspoly · 第 129–147 行</div>
+      <div class="code"><pre id="code-minus"></pre></div>
+    </div>
+    <div>
+      <div class="flow">
+        <div class="flow-box">B 的链表：x<sup>7</sup> + 6x<sup>6</sup> + 2.5x<sup>5</sup> + 7x<sup>4</sup> + 9x</div>
+        <div class="flow-arrow"><svg width="14" height="34" viewBox="0 0 14 34"><path d="M7 0v26M2 22l5 6 5-6" stroke="currentColor" stroke-width="1.5" fill="none"/></svg><span class="txt">逐项 malloc，coef = −pb→coef，expn 不变</span></div>
+        <div class="flow-box">临时链表 D = −B：−x<sup>7</sup> − 6x<sup>6</sup> − 2.5x<sup>5</sup> − 7x<sup>4</sup> − 9x</div>
+        <div class="flow-arrow"><svg width="14" height="34" viewBox="0 0 14 34"><path d="M7 0v26M2 22l5 6 5-6" stroke="currentColor" stroke-width="1.5" fill="none"/></svg><span class="txt">addpoly(A, D, &amp;C) —— 归并逻辑全部复用</span></div>
+        <div class="flow-box result">C = A − B = −x<sup>7</sup> − 6x<sup>6</sup> + 0.5x<sup>5</sup> − 7x<sup>4</sup> + 2x<sup>3</sup> − 4x + 7</div>
+      </div>
+      <div class="note teal" style="margin-top:22px">这是代码复用的典型例子：新运算能化归为旧运算时，优先复用而不是复制粘贴。</div>
+      <div class="note" style="margin-top:12px">可以改进：D 没有在函数里释放，main 也只释放了 A、B、C。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 5 乘法 ===== -->
+<section id="mult">
+  <div class="sec-head"><span class="sec-num">05</span><h2>乘法：分配律逐项乘，再累加</h2></div>
+  <p class="sec-lead">A 的每一项去乘整个 B，得到一个临时多项式 T（系数相乘、指数相加，T 自动降序）；外层每走一轮就调用一次 <code>addpoly</code> 把 T 累加进 C，同指数项在那里合并。</p>
+  <div class="grid g-2">
+    <div>
+      <div class="code-cap">multpoly · 第 150–173 行（整理后）</div>
+      <div class="code"><pre id="code-mult"></pre></div>
+    </div>
+    <div class="demo">
+      <div class="demo-title"><h4>点一项 A 的项，看它乘 B 得到的 T</h4></div>
+      <div class="track"><span class="track-name">A</span><div class="terms" id="mult-A"></div></div>
+      <div class="track" style="margin-top:10px"><span class="track-name">T</span><div class="terms" id="mult-T"></div></div>
+      <div class="track" style="margin-top:10px"><span class="track-name">C</span><div class="terms" id="mult-C"></div></div>
+      <div class="demo-log" id="mult-log">尚未选择。C 初值为空多项式。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 6 运行结果 ===== -->
+<section id="run">
+  <div class="sec-head"><span class="sec-num">06</span><h2>主函数与运行结果</h2></div>
+  <p class="sec-lead">main 里用 <code>lastadd</code> 按指数从高到低建好 A、B，依次调用三个函数并打印，最后 <code>freepoly</code> 逐结点释放（先用临时变量存下 next，再 free 当前结点）。</p>
+  <div class="grid g-3-2">
+    <div class="console" id="console-out"></div>
+    <ul class="points">
+      <li><i>1</i><span><b>加法：</b>3x<sup>5</sup> 与 2.5x<sup>5</sup> 合并成 5.5x<sup>5</sup>，5x 与 9x 合并成 14x。</span></li>
+      <li><i>2</i><span><b>减法：</b>相当于加上取反后的 B，所有符号正好翻转。</span></li>
+      <li><i>3</i><span><b>乘法：</b>4×5 = 20 个乘积项，按指数合并后剩 11 项，其中 x<sup>1</sup> 与 x<sup>3</sup> 的系数恰好在合并中抵消为 0。</span></li>
+    </ul>
+  </div>
+  <div class="results" style="margin-top:32px">
+    <div class="res"><div class="op">A + B</div><div class="val formula">x<sup>7</sup> + 6x<sup>6</sup> + <i>5.5x<sup>5</sup></i> + 7x<sup>4</sup> + 2x<sup>3</sup> + <i>14x</i> + 7</div></div>
+    <div class="res"><div class="op">A − B</div><div class="val formula">−x<sup>7</sup> − 6x<sup>6</sup> + 0.5x<sup>5</sup> − 7x<sup>4</sup> + 2x<sup>3</sup> − 4x + 7</div></div>
+    <div class="res"><div class="op">A × B</div><div class="val formula">3x<sup>12</sup> + 18x<sup>11</sup> + 9.5x<sup>10</sup> + 33x<sup>9</sup> + 10x<sup>8</sup> + 51x<sup>7</sup> + 81.5x<sup>6</sup> + 52.5x<sup>5</sup> + 67x<sup>4</sup> + 45x<sup>2</sup> + 63x</div></div>
+  </div>
+</section>
+
+<!-- ===== 7 小结 ===== -->
+<section id="summary" style="border-bottom:0">
+  <div class="sec-head"><span class="sec-num">07</span><h2>小结：一条降序链表，一个归并，两次化归</h2></div>
+  <p class="sec-lead">用三个字概括这份代码。</p>
+  <div class="summary">
+    <div class="sum-item"><h3>存</h3><p>带头结点的单链表，一个结点存一项，按指数降序排列——这是后面所有运算的前提。</p></div>
+    <div class="sum-item"><h3>加</h3><p>两个指针顺序扫描，指数大的先接入；指数相同则系数相加，和为零就丢弃；剩余项直接接上。</p></div>
+    <div class="sum-item"><h3>化</h3><p>减法化为 A + (−B)，乘法化为 Σ a<sub>i</sub>x<sup>e<sub>i</sub></sup> · B 逐项累加——都复用 addpoly。</p></div>
+  </div>
+  <div class="improve">
+    <div class="ttl">可以继续改进</div>
+    <ul>
+      <li>打印时系数为 ±1 的项省略 “1”，输出更接近数学写法。</li>
+      <li>释放临时链表 D，以及 C 被下一次运算覆盖前的旧链表。</li>
+      <li>乘法把所有 T 先生成再一次合并，或在累加时直接按位置插入，减少重复扫描。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ===== 8 完整代码 ===== -->
+<section id="code">
+  <div class="sec-head"><span class="sec-num">08</span><h2>完整源码</h2></div>
+  <p class="sec-lead">与桌面文件 <code>多项式加减乘(2).cpp</code> 内容一致（注释已按 GBK 编码还原为中文）。</p>
+  <div class="code full"><button class="copy" id="copy-all">复制全部</button><pre id="code-all"></pre></div>
+</section>
+
+<footer>
+  <span>多项式加减乘(2).cpp · 讲解页</span>
+  <span>C 语言 · 带头结点单链表</span>
+</footer>
+
+</main>
+
+<script>
+/* ===== 数据 ===== */
+var A = [[3,5],[2,3],[5,1],[7,0]];
+var B = [[1,7],[6,6],[2.5,5],[7,4],[9,1]];
+
+function fmtNum(c){ return (''+c).replace('-','−'); }
+function fmtTerm(c,e,omitOne){
+  var sign = c<0 ? '−' : ''; var a = Math.abs(c);
+  var cs = (omitOne && a===1 && e!==0) ? '' : fmtNum(a);
+  var xs = e===0 ? '' : (e===1 ? 'x' : 'x<sup>'+e+'</sup>');
+  return sign + cs + xs;
+}
+function fmtPoly(P){ if(!P.length) return '0'; var s=''; for(var i=0;i<P.length;i++){ var c=P[i][0]; if(i===0){ s+=fmtTerm(c,P[i][1],true);} else { s+= (c<0?' − ':' + ') + fmtTerm(Math.abs(c),P[i][1],true);} } return s; }
+function polyAdd(A,B){ var d={},k; A.forEach(function(t){k=t[1]; d[k]=(d[k]||0)+t[0];}); B.forEach(function(t){k=t[1]; d[k]=(d[k]||0)+t[0];}); return Object.keys(d).map(Number).sort(function(a,b){return b-a}).filter(function(e){return d[e]!==0}).map(function(e){return [d[e],e]}); }
+function polyMul(A,B){ var d={}; A.forEach(function(a){B.forEach(function(b){var e=a[1]+b[1]; d[e]=(d[e]||0)+a[0]*b[0];});}); return Object.keys(d).map(Number).sort(function(a,b){return b-a}).filter(function(e){return d[e]!==0}).map(function(e){return [d[e],e]}); }
+
+/* ===== 源码 ===== */
+var SRC = [
+'#include <stdio.h>',
+'#include <stdlib.h>',
+'',
+'typedef struct lnode {',
+'    float coef;          // 系数',
+'    int   expn;          // 指数',
+'    struct lnode *next;  // 指向下一项',
+'} lnode, *polynomial;',
+'',
+'// 初始化空多项式（带头结点）',
+'void initpoly(polynomial *p)',
+'{',
+'    *p = (lnode *)malloc(sizeof(lnode));',
+'    (*p)->next = NULL;',
+'}',
+'',
+'// 尾插一项',
+'void lastadd(polynomial p, float c, int e)',
+'{',
+'    lnode *s = (lnode *)malloc(sizeof(lnode));',
+'    s->coef = c;',
+'    s->expn = e;',
+'    s->next = NULL;',
+'',
+'    lnode *r = p;',
+'    while(r->next != NULL) r = r->next;',
+'    r->next = s;',
+'}',
+'',
+'// 打印多项式',
+'void printpoly(polynomial p)',
+'{',
+'    lnode *q = p->next;',
+'    if(q == NULL) { printf("0\\n"); return; }',
+'',
+'    int first = 1;',
+'    while(q != NULL)',
+'    {',
+'        float c = q->coef;',
+'        int   e = q->expn;',
+'',
+'        if(first)',
+'        {',
+'            if(c < 0) { printf("-"); c = -c; }',
+'            first = 0;',
+'        }',
+'        else',
+'        {',
+'            if(c > 0) printf("+");',
+'            else    { printf("-"); c = -c; }',
+'        }',
+'',
+'        if(e == 0)      printf("%g", c);',
+'        else if(e == 1) printf("%gx", c);',
+'        else            printf("%gx^%d", c, e);',
+'',
+'        q = q->next;',
+'    }',
+'    printf("\\n");',
+'}',
+'',
+'// 加法：C = A + B',
+'void addpoly(polynomial A, polynomial B, polynomial *C)',
+'{',
+'    initpoly(C);',
+'',
+'    lnode *pa = A->next;',
+'    lnode *pb = B->next;',
+'    lnode *r  = *C;',
+'',
+'    while(pa != NULL && pb != NULL)',
+'    {',
+'        lnode *s;',
+'        if(pa->expn > pb->expn)',
+'        {',
+'            s = (lnode *)malloc(sizeof(lnode));',
+'            s->coef = pa->coef;',
+'            s->expn = pa->expn;',
+'            s->next = NULL;',
+'            r->next = s; r = s;',
+'            pa = pa->next;',
+'        }',
+'        else if(pa->expn < pb->expn)',
+'        {',
+'            s = (lnode *)malloc(sizeof(lnode));',
+'            s->coef = pb->coef;',
+'            s->expn = pb->expn;',
+'            s->next = NULL;',
+'            r->next = s; r = s;',
+'            pb = pb->next;',
+'        }',
+'        else',
+'        {',
+'            float sum = pa->coef + pb->coef;',
+'            if(sum != 0)',
+'            {',
+'                s = (lnode *)malloc(sizeof(lnode));',
+'                s->coef = sum;',
+'                s->expn = pa->expn;',
+'                s->next = NULL;',
+'                r->next = s; r = s;',
+'            }',
+'            pa = pa->next;',
+'            pb = pb->next;',
+'        }',
+'    }',
+'',
+'    while(pa != NULL)',
+'    {',
+'        lnode *s = (lnode *)malloc(sizeof(lnode));',
+'        s->coef = pa->coef;',
+'        s->expn = pa->expn;',
+'        s->next = NULL;',
+'        r->next = s; r = s;',
+'        pa = pa->next;',
+'    }',
+'    while(pb != NULL)',
+'    {',
+'        lnode *s = (lnode *)malloc(sizeof(lnode));',
+'        s->coef = pb->coef;',
+'        s->expn = pb->expn;',
+'        s->next = NULL;',
+'        r->next = s; r = s;',
+'        pb = pb->next;',
+'    }',
+'}',
+'',
+'// 减法：C = A - B = A + (-B)',
+'void minuspoly(polynomial A, polynomial B, polynomial *C)',
+'{',
+'    polynomial D;',
+'    initpoly(&D);',
+'',
+'    lnode *pb = B->next;',
+'    lnode *r  = D;',
+'    while(pb != NULL)',
+'    {',
+'        lnode *s = (lnode *)malloc(sizeof(lnode));',
+'        s->coef = -pb->coef;',
+'        s->expn = pb->expn;',
+'        s->next = NULL;',
+'        r->next = s; r = s;',
+'        pb = pb->next;',
+'    }',
+'',
+'    addpoly(A, D, C);',
+'}',
+'',
+'// 乘法：C = A * B',
+'void multpoly(polynomial A, polynomial B, polynomial *C)',
+'{',
+'    initpoly(C);',
+'',
+'    for(lnode *pa = A->next; pa != NULL; pa = pa->next)',
+'    {',
+'        polynomial T;',
+'        initpoly(&T);',
+'',
+'        lnode *r = T;',
+'        for(lnode *pb = B->next; pb != NULL; pb = pb->next)',
+'        {',
+'            lnode *s = (lnode *)malloc(sizeof(lnode));',
+'            s->coef = pa->coef * pb->coef;',
+'            s->expn = pa->expn + pb->expn;',
+'            s->next = NULL;',
+'            r->next = s; r = s;',
+'        }',
+'',
+'        polynomial tmp;',
+'        addpoly(*C, T, &tmp);',
+'        *C = tmp;',
+'    }',
+'}',
+'',
+'// 释放链表',
+'void freepoly(polynomial p)',
+'{',
+'    lnode *q = p;',
+'    while(q != NULL)',
+'    {',
+'        lnode *t = q->next;',
+'        free(q);',
+'        q = t;',
+'    }',
+'}',
+'',
+'int main()',
+'{',
+'    // A(x) = 3x^5 + 2x^3 + 5x + 7',
+'    polynomial A;',
+'    initpoly(&A);',
+'    lastadd(A, 3, 5);',
+'    lastadd(A, 2, 3);',
+'    lastadd(A, 5, 1);',
+'    lastadd(A, 7, 0);',
+'',
+'    // B(x) = x^7 + 6x^6 + 2.5x^5 + 7x^4 + 9x',
+'    polynomial B;',
+'    initpoly(&B);',
+'    lastadd(B, 1, 7);',
+'    lastadd(B, 6, 6);',
+'    lastadd(B, 2.5, 5);',
+'    lastadd(B, 7, 4);',
+'    lastadd(B, 9, 1);',
+'',
+'    printf("A(x) = "); printpoly(A);',
+'    printf("B(x) = "); printpoly(B);',
+'',
+'    polynomial C;',
+'',
+'    printf("\\n加法\\n");',
+'    addpoly(A, B, &C);',
+'    printf("A + B = "); printpoly(C);',
+'',
+'    printf("\\n减法\\n");',
+'    minuspoly(A, B, &C);',
+'    printf("A - B = "); printpoly(C);',
+'',
+'    printf("\\n乘法\\n");',
+'    multpoly(A, B, &C);',
+'    printf("A * B = "); printpoly(C);',
+'',
+'    freepoly(A);',
+'    freepoly(B);',
+'    freepoly(C);',
+'',
+'    return 0;',
+'}'
+];
+
+/* ===== 简易 C 语法高亮 ===== */
+var KW = /^(if|else|while|for|return|typedef|struct|sizeof|int|float|char|void|double|const|NULL)(?![A-Za-z0-9_])/;
+function hlLine(line){
+  var frag = document.createDocumentFragment();
+  var i = 0, n = line.length;
+  // 注释优先
+  var ci = line.indexOf('//');
+  var codePart = ci>=0 ? line.slice(0,ci) : line;
+  var comPart = ci>=0 ? line.slice(ci) : '';
+  var re = /("([^"\\]|\\.)*")|([A-Za-z_][A-Za-z0-9_]*)|(\d+\.?\d*)|([^\sA-Za-z0-9_"]+)/g, m, last=0;
+  while((m = re.exec(codePart))){
+    if(m.index > last){ frag.appendChild(document.createTextNode(codePart.slice(last, m.index))); }
+    last = m.index + m[0].length;
+    var cls = '';
+    if(m[1]) cls='tok-s'; else if(m[3]) cls = KW.test(m[3]) ? 'tok-k' : 'tok-t'; else if(m[4]) cls='tok-n'; else cls='tok-p';
+    var s = document.createElement('span'); s.className = cls; s.textContent = m[0]; frag.appendChild(s);
+  }
+  if(comPart){ var c = document.createElement('span'); c.className='tok-c'; c.textContent = comPart; frag.appendChild(c); }
+  return frag;
+}
+function renderCode(el, lines, withLines){
+  el.textContent='';
+  lines.forEach(function(line, idx){
+    if(withLines){ var l=document.createElement('span'); l.className='ln'; l.textContent = String(idx+1); el.appendChild(l); el.appendChild(document.createTextNode(' ')); }
+    el.appendChild(hlLine(line));
+    if(idx < lines.length-1) el.appendChild(document.createTextNode('\n'));
+  });
+}
+
+/* ===== 控制台输出 ===== */
+var OUT = [
+'A(x) = 3x^5+2x^3+5x+7',
+'B(x) = 1x^7+6x^6+2.5x^5+7x^4+9x',
+'',
+'加法',
+'A + B = 1x^7+6x^6+5.5x^5+7x^4+2x^3+14x+7',
+'',
+'减法',
+'A - B = -1x^7-6x^6+0.5x^5-7x^4+2x^3-4x+7',
+'',
+'乘法',
+'A * B = 3x^12+18x^11+9.5x^10+33x^9+10x^8+51x^7+81.5x^6+52.5x^5+67x^4+45x^2+63x'
+];
+function renderConsole(){
+  var el = document.getElementById('console-out');
+  el.innerHTML = '';
+  OUT.forEach(function(l,i){
+    var d = document.createElement('div');
+    if(l==='加法'||l==='减法'||l==='乘法'){ d.className='hl'; d.textContent=l; }
+    else if(l===''){ d.className='dim'; d.textContent=' '; }
+    else {
+      var m = l.match(/^(\S.*?= )(.*)$/);
+      if(m){ var a=document.createElement('span'); a.className='dim'; a.textContent=m[1]; d.appendChild(a); d.appendChild(document.createTextNode(m[2])); }
+      else d.textContent = l;
+    }
+    el.appendChild(d);
+  });
+}
+
+/* ===== 链表可视化 ===== */
+function renderViz(){
+  var el = document.getElementById('viz-A');
+  el.innerHTML='';
+  function arrow(){ var a=document.createElement('span'); a.className='arrow'; a.innerHTML='<svg width="30" height="16" viewBox="0 0 30 16"><path d="M0 8h24M20 3l6 5-6 5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>'; return a; }
+  var head=document.createElement('div'); head.className='node';
+  head.innerHTML='<div class="label">head</div><div class="cells head"><div class="cell">头结点</div></div>';
+  el.appendChild(head); el.appendChild(arrow());
+  A.forEach(function(t){
+    var nd=document.createElement('div'); nd.className='node';
+    nd.innerHTML='<div class="cells"><div class="cell coef"><small>coef</small>'+fmtNum(t[0])+'</div><div class="cell expn"><small>expn</small>'+t[1]+'</div><div class="cell next"><small>next</small>•</div></div>';
+    el.appendChild(nd); el.appendChild(arrow());
+  });
+  var nt=document.createElement('span'); nt.className='null-tail'; nt.textContent='NULL'; el.appendChild(nt);
+  var cap=document.createElement('div'); cap.className='viz-caption'; cap.textContent='指数从 5 递减到 0，最后一项的 next 置空。'; el.appendChild(cap);
+}
+
+/* ===== 加法交互 ===== */
+var addFrames = [];
+function buildAddFrames(){
+  addFrames = [];
+  var pa=0, pb=0, C=[];
+  addFrames.push({pa:0,pb:0,C:[],newIdx:-1,log:'初始状态：<code>pa</code> 指向 A 的首项，<code>pb</code> 指向 B 的首项，C 为空。'});
+  function push(frame){ addFrames.push(frame); }
+  while(pa<A.length && pb<B.length){
+    var a=A[pa], b=B[pb];
+    if(a[1] > b[1]){ var c1=C.concat([[a[0],a[1]]]); pa++; push({pa:pa,pb:pb,C:c1,newIdx:c1.length-1,log:'比较指数：'+a[1]+' > '+b[1]+'，A 的 <b>'+fmtTerm(a[0],a[1],true)+'</b> 更大，复制并接到 C 尾部，<code>pa</code> 后移。'}); C=c1; }
+    else if(a[1] < b[1]){ var c2=C.concat([[b[0],b[1]]]); pb++; push({pa:pa,pb:pb,C:c2,newIdx:c2.length-1,log:'比较指数：'+a[1]+' < '+b[1]+'，B 的 <b>'+fmtTerm(b[0],b[1],true)+'</b> 更大，复制并接到 C 尾部，<code>pb</code> 后移。'}); C=c2; }
+    else { var s=a[0]+b[0]; pa++; pb++; var c3 = s!==0 ? C.concat([[s,a[1]]]) : C.slice(); push({pa:pa,pb:pb,C:c3,newIdx:s!==0?c3.length-1:-1,log:'指数相同（'+a[1]+'），系数相加：'+fmtNum(a[0])+' + '+fmtNum(b[0])+' = <b>'+fmtNum(s)+'</b>。'+(s!==0?'和不为零，生成新结点 <b>'+fmtTerm(s,a[1],true)+'</b> 接到 C。':'和为零，跳过这一项。')+' 两个指针同时后移。'}); C=c3; }
+  }
+  while(pa<A.length){ var t=A[pa]; var c4=C.concat([[t[0],t[1]]]); pa++; push({pa:pa,pb:pb,C:c4,newIdx:c4.length-1,log:'B 已走完，把 A 的剩余项 <b>'+fmtTerm(t[0],t[1],true)+'</b> 依次接上。'}); C=c4; }
+  while(pb<B.length){ var t2=B[pb]; var c5=C.concat([[t2[0],t2[1]]]); pb++; push({pa:pa,pb:pb,C:c5,newIdx:c5.length-1,log:'A 已走完，把 B 的剩余项 <b>'+fmtTerm(t2[0],t2[1],true)+'</b> 依次接上。'}); C=c5; }
+  push({pa:pa,pb:pb,C:C,newIdx:-1,done:true,log:'完成。A + B = <b>'+fmtPoly(C)+'</b>'});
+}
+var addPos = 0;
+function termEl(t, cls, ptrName){
+  var s=document.createElement('span'); s.className='term '+(cls||''); s.innerHTML = fmtTerm(t[0],t[1],true);
+  if(ptrName){ var p=document.createElement('span'); p.className='ptr'; p.textContent=ptrName; s.appendChild(p); }
+  return s;
+}
+function renderAdd(){
+  var f = addFrames[Math.min(addPos, addFrames.length-1)];
+  var eA=document.getElementById('add-A'), eB=document.getElementById('add-B'), eC=document.getElementById('add-C');
+  eA.innerHTML=''; eB.innerHTML=''; eC.innerHTML='';
+  A.forEach(function(t,i){ var cls = i<f.pa?'dim':(i===f.pa?'pa':''); eA.appendChild(termEl(t,cls, i===f.pa?'pa':null)); });
+  B.forEach(function(t,i){ var cls = i<f.pb?'dim':(i===f.pb?'pb':''); eB.appendChild(termEl(t,cls, i===f.pb?'pb':null)); });
+  if(f.C.length===0){ var e=document.createElement('span'); e.className='term empty'; e.textContent='（空，只有头结点）'; eC.appendChild(e); }
+  else f.C.forEach(function(t,i){ eC.appendChild(termEl(t, i===f.newIdx?'new':'')); });
+  document.getElementById('add-log').innerHTML = f.log;
+  document.getElementById('add-count').textContent = addPos+' / '+(addFrames.length-1);
+  document.getElementById('add-prev').disabled = addPos===0;
+  document.getElementById('add-next').disabled = addPos>=addFrames.length-1;
+}
+document.getElementById('add-next').addEventListener('click',function(){ if(addPos<addFrames.length-1){ addPos++; renderAdd(); } });
+document.getElementById('add-prev').addEventListener('click',function(){ if(addPos>0){ addPos--; renderAdd(); } });
+document.getElementById('add-reset').addEventListener('click',function(){ addPos=0; renderAdd(); });
+
+/* ===== 乘法交互 ===== */
+var multSel = -1;
+function renderMult(){
+  var eA=document.getElementById('mult-A'), eT=document.getElementById('mult-T'), eC=document.getElementById('mult-C');
+  eA.innerHTML=''; eT.innerHTML=''; eC.innerHTML='';
+  A.forEach(function(t,i){ var s=termEl(t, i===multSel?'term-btn sel':'term-btn'); s.addEventListener('click',function(){ multSel=i; renderMult(); }); eA.appendChild(s); });
+  var C=[];
+  if(multSel<0){
+    eT.innerHTML='<span class="term empty">点击上方 A 的某一项</span>';
+    eC.innerHTML='<span class="term empty">（空）</span>';
+    document.getElementById('mult-log').innerHTML='尚未选择。C 初值为空多项式。';
+    return;
+  }
+  var T = B.map(function(b){ return [A[multSel][0]*b[0], A[multSel][1]+b[1]]; });
+  T.forEach(function(t){ eT.appendChild(termEl(t)); });
+  for(var i=0;i<=multSel;i++){ var Ti = B.map(function(b){ return [A[i][0]*b[0], A[i][1]+b[1]]; }); C = polyAdd(C,Ti); }
+  C.forEach(function(t){ eC.appendChild(termEl(t)); });
+  var lastNew = T.filter(function(t){ return true; });
+  document.getElementById('mult-log').innerHTML='第 '+(multSel+1)+' 轮：<b>'+fmtTerm(A[multSel][0],A[multSel][1],true)+'</b> 乘整个 B 得到 T（系数相乘、指数相加）。<br>然后 <code>C = C + T</code>，目前 C 累加到第 '+(multSel+1)+' 轮，共 '+C.length+' 项。'+(multSel===A.length-1?'<br>全部轮次结束，这就是最终结果 A × B。':'');
+}
+
+/* ===== 复制 ===== */
+document.getElementById('copy-all').addEventListener('click',function(){
+  var txt = SRC.join('\n');
+  var ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  this.textContent='已复制'; var b=this; setTimeout(function(){ b.textContent='复制全部'; },1500);
+});
+
+/* ===== 启动 ===== */
+renderCode(document.getElementById('code-struct'), SRC.slice(3,8));
+renderCode(document.getElementById('code-build'), SRC.slice(10,28));
+renderCode(document.getElementById('code-print'), SRC.slice(30,60));
+renderCode(document.getElementById('code-add'), [
+'while (pa != NULL && pb != NULL) {',
+'    if (pa->expn > pb->expn) {',
+'        // 复制 pa 的项接到 r 后，pa = pa->next;',
+'    } else if (pa->expn < pb->expn) {',
+'        // 复制 pb 的项接到 r 后，pb = pb->next;',
+'    } else {',
+'        float sum = pa->coef + pb->coef;',
+'        if (sum != 0) { /* 复制 sum·x^expn 接到 r 后 */ }',
+'        pa = pa->next;  pb = pb->next;',
+'    }',
+'}',
+'while (pa != NULL) { /* 复制 A 剩余项 */ }',
+'while (pb != NULL) { /* 复制 B 剩余项 */ }'
+]);
+renderCode(document.getElementById('code-minus'), SRC.slice(128,147));
+renderCode(document.getElementById('code-mult'), [
+'void multpoly(polynomial A, polynomial B, polynomial *C)',
+'{',
+'    initpoly(C);',
+'    for (lnode *pa = A->next; pa != NULL; pa = pa->next) {',
+'        polynomial T;  initpoly(&T);  lnode *r = T;',
+'        for (lnode *pb = B->next; pb != NULL; pb = pb->next) {',
+'            lnode *s = (lnode *)malloc(sizeof(lnode));',
+'            s->coef = pa->coef * pb->coef;  // 系数相乘',
+'            s->expn = pa->expn + pb->expn;  // 指数相加',
+'            s->next = NULL;  r->next = s;  r = s;',
+'        }',
+'        polynomial tmp;',
+'        addpoly(*C, T, &tmp);  // C = C + T',
+'        *C = tmp;',
+'    }',
+'}'
+]);
+renderCode(document.getElementById('code-all'), SRC, true);
+renderConsole();
+renderViz();
+buildAddFrames();
+renderAdd();
+renderMult();
+</script>
+</body>
+</html>

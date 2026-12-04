@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>带头结点 · 双向循环链表 动画演示 + 知识图谱</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    background: linear-gradient(180deg, #f7fafd, #eef3fa);
+    color: #1e293b;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .app { max-width: 1400px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 14px; }
+  header h1 { margin: 0; font-size: 22px; color: #1e3a8a; letter-spacing: 0.5px; }
+  header p { margin: 4px 0 0; font-size: 13px; color: #64748b; }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 14px;
+  }
+  .left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .right { display: flex; flex-direction: column; gap: 10px; }
+
+  .card {
+    background: #fff;
+    border: 1px solid #dbe3ef;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(30,58,138,.05);
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e3a8a;
+    background: #f7faff;
+    border-bottom: 1px solid #e8eefb;
+  }
+
+  .stage {
+    padding: 6px;
+    background: linear-gradient(180deg, #fbfcff, #f2f6fd);
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: auto;
+  }
+  #svg { display: block; }
+
+  .narration {
+    padding: 12px 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 50px;
+    background: #eff6ff;
+    border-left: 4px solid #3b6fe0;
+    border-radius: 0 12px 12px 0;
+    color: #1e3a8a;
+  }
+
+  .controls {
+    padding: 10px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid #c7d4e8;
+    background: #f7faff;
+    color: #1e3a8a;
+    cursor: pointer;
+    font-weight: 600;
+    transition: 0.15s;
+  }
+  button:hover:not(:disabled) { background: #e8f0ff; border-color: #93b4ec; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { background: #3b6fe0; border-color: #3b6fe0; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #2f5fc8; }
+  button.danger { background: #fff1f1; border-color: #f3c1c1; color: #c53030; }
+  button.danger:hover:not(:disabled) { background: #ffe3e3; }
+  input[type=number], select {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid #c7d4e8;
+    background: #f7faff;
+    color: #1e293b;
+    outline: none;
+  }
+  input[type=number] { width: 60px; }
+  input[type=number]:focus, select:focus { border-color: #3b6fe0; box-shadow: 0 0 0 2px rgba(59,111,224,.15); }
+  .ctrl-label { font-size: 12.5px; color: #64748b; }
+
+  .code-wrap {
+    max-height: 320px;
+    overflow-y: auto;
+    background: #1b2333;
+    border-radius: 0 0 12px 12px;
+  }
+  .code {
+    padding: 8px 0 30px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .cl {
+    display: flex;
+    padding: 0 12px 0 0;
+    white-space: pre;
+    position: relative;
+    transition: background 0.2s;
+  }
+  .cl .ln {
+    flex: none;
+    width: 40px;
+    text-align: right;
+    padding-right: 12px;
+    color: #4e5f7a;
+    user-select: none;
+  }
+  .cl .ct { color: #c8d4e8; }
+  .cl.hl { background: #2c4877; }
+  .cl.hl .ln { color: #8fb4ff; }
+  .cl.hl .ct { color: #fff; }
+  .cl.hl::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: #63a4ff;
+  }
+
+  .vars { padding: 10px 14px; font-size: 12.5px; }
+  .var-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+  .var-row .k { font-weight: 700; color: #64748b; min-width: 40px; }
+  .var-row .v { color: #1e293b; }
+  .var-row.hl .v { color: #e5484d; font-weight: 700; }
+  .node-list { margin-top: 8px; border-top: 1px solid #e8eefb; padding-top: 8px; }
+  .node-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 3px 0;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    color: #475569;
+  }
+  .node-item .name { color: #1e3a8a; font-weight: 700; flex: none; }
+
+  /* 知识图谱样式 */
+  .kg-box { padding: 12px 14px; line-height: 1.6; font-size: 13px; }
+  .kg-cat {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 8px;
+    margin-bottom: 4px;
+    font-weight: 700;
+  }
+  .kg-cat:first-child { margin-top: 0; }
+  .kg-tag {
+    display: inline-block;
+    padding: 4px 10px;
+    margin: 3px 3px;
+    border-radius: 6px;
+    border: 1px solid #c7d4e8;
+    background: #f7faff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .kg-tag:hover {
+    background: #dbeafe;
+    border-color: #93b4ec;
+    transform: translateY(-1px);
+  }
+  .kg-tag.active {
+    background: #3b6fe0;
+    color: #fff;
+    border-color: #3b6fe0;
+    box-shadow: 0 2px 6px rgba(59,111,224,0.3);
+  }
+  .kg-conn { color: #94a3b8; font-size: 11px; margin: 0 2px; }
+
+  @media (max-width: 980px) {
+    .main { grid-template-columns: 1fr; }
+    .right { flex-direction: row; flex-wrap: wrap; }
+    .right .card { flex: 1 1 300px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>带头结点 · 双向循环链表 动画演示</h1>
+    <p>插入 / 删除 / 定位 全过程的指针变化可视化 + 知识点速查</p>
+  </header>
+
+  <div class="main">
+    <!-- 左侧主区域 -->
+    <div class="left">
+      <div class="card">
+        <div class="stage"><svg id="svg" width="720" height="260"></svg></div>
+      </div>
+
+      <div class="narration" id="narration">点击「初始化链表」开始演示。</div>
+
+      <div class="card controls">
+        <button class="primary" id="btnInit">初始化链表</button>
+        <span class="ctrl-label">方向</span>
+        <select id="selDir">
+          <option value="1">正向（从头）</option>
+          <option value="0">反向（从尾）</option>
+        </select>
+        <span class="ctrl-label">位置 k</span>
+        <input type="number" id="inpK" value="1" min="1" max="20">
+        <span class="ctrl-label">值</span>
+        <input type="number" id="inpVal" value="99">
+        <button id="btnInsert">在第 k 个后插入</button>
+        <button class="danger" id="btnDel">删除第 k 个</button>
+        <button id="btnReset">重置</button>
+      </div>
+
+      <div class="card controls">
+        <button id="btnPrev">⏮ 上一步</button>
+        <button class="primary" id="btnStep">单步 ⏭</button>
+        <button id="btnAuto">▶ 自动播放</button>
+        <span class="step-info" id="stepInfo" style="margin-left:auto;font-size:12.5px;color:#64748b;font-variant-numeric:tabular-nums;">第 0 / 0 步</span>
+      </div>
+
+      <div class="card">
+        <div class="card-head">C 源码（执行行高亮，可与右侧知识图谱联动）</div>
+        <div class="code-wrap" id="codeWrap">
+          <div class="code" id="code"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧面板 -->
+    <div class="right">
+      <!-- 变量面板 -->
+      <div class="card">
+        <div class="card-head">变量 / 指针 实时状态</div>
+        <div class="vars" id="vars">
+          <div style="color:#94a3b8;font-size:12.5px;">暂无数据</div>
+        </div>
+      </div>
+
+      <!-- 知识图谱面板 -->
+      <div class="card">
+        <div class="card-head">知识图谱（点击高亮代码）</div>
+        <div class="kg-box">
+          <div class="kg-cat">核心结构</div>
+          <span class="kg-tag" data-target="struct">DNode 结构体</span>
+          <span class="kg-conn">包含</span>
+          <span class="kg-tag" data-target="data">data</span>
+          <span class="kg-tag" data-target="prior">prior</span>
+          <span class="kg-tag" data-target="next">next</span>
+          <div class="kg-cat">核心操作</div>
+          <span class="kg-tag" data-target="InitList">InitList 初始化</span>
+          <span class="kg-tag" data-target="LocateByIndex">LocateByIndex 定位</span>
+          <span class="kg-tag" data-target="InsertAfter">InsertAfter 插入</span>
+          <span class="kg-tag" data-target="DeleteNode">DeleteNode 删除</span>
+          <div class="kg-cat">辅助操作</div>
+          <span class="kg-tag" data-target="free">free 释放</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================= 1. C 源码定义 =================
+const C_SOURCE = [
+  '#include <stdio.h>',
+  '#include <stdlib.h>',
+  '',
+  '#define OK     1',
+  '#define ERROR  0',
+  'typedef int Status;',
+  'typedef int ElemType;',
+  '',
+  'typedef struct DNode',
+  '{',
+  '    ElemType data;',
+  '    struct DNode *prior;',
+  '    struct DNode *next;',
+  '} DNode, *DLinkList;',
+  '',
+  'DLinkList InitList()',
+  '{',
+  '    DLinkList h = (DLinkList)malloc(sizeof(DNode));',
+  '    if(h == NULL) return NULL;',
+  '    h->next = h;',
+  '    h->prior = h;',
+  '    return h;',
+  '}',
+  '',
+  'Status InsertAfter(DNode *p, ElemType e)',
+  '{',
+  '    if(p == NULL) return ERROR;',
+  '    DNode *s = (DNode *)malloc(sizeof(DNode));',
+  '    if(s == NULL) return ERROR;',
+  '    s->data = e;',
+  '    s->next = p->next;',
+  '    s->prior = p;',
+  '    p->next->prior = s;',
+  '    p->next = s;',
+  '    return OK;',
+  '}',
+  '',
+  'Status DeleteNode(DNode *p)',
+  '{',
+  '    if(p == NULL) return ERROR;',
+  '    if(p->next == p && p->prior == p) return ERROR;',
+  '    p->prior->next = p->next;',
+  '    p->next->prior = p->prior;',
+  '    free(p);',
+  '    return OK;',
+  '}',
+  '',
+  '// d=1:正向从头数；d=0:反向从尾数',
+  '// idx: 第 idx 个数据结点（从1开始！用户友好）',
+  '// 找不到返回头结点 L',
+  'DNode* LocateByIndex(DLinkList L, int idx, int d)',
+  '{',
+  '    if(L == NULL || idx < 1) return L;',
+  '    DNode *p;',
+  '    int cnt = 1;',
+  '    if(d == 1)',
+  '        p = L->next;',
+  '    else',
+  '        p = L->prior;',
+  '',
+  '    while(p != L && cnt < idx)',
+  '    {',
+  '        cnt++;',
+  '        if(d == 1)',
+  '            p = p->next;',
+  '        else',
+  '            p = p->prior;',
+  '    }',
+  '    return p;',
+  '}'
+];
+
+// 行号索引（0-based）
+const L = {
+  INIT_MALLOC: 17, INIT_NEXT: 19, INIT_PRIOR: 20, INIT_RETURN: 21,
+  INS_MALLOC: 27, INS_DATA: 29, INS_NEXT: 30, INS_PRIOR: 31,
+  INS_PNP: 32, INS_PNEXT: 33, INS_RETURN: 34,
+  DEL_CHECK: 40, DEL_P2N: 41, DEL_N2P: 42, DEL_FREE: 43, DEL_RETURN: 44,
+  LOC_NULL: 52, LOC_PNEXT: 56, LOC_PPRIOR: 58, LOC_WHILE: 60,
+  LOC_CNT: 62, LOC_MNEXT: 64, LOC_MPRIOR: 66, LOC_RETURN: 68
+};
+
+// ================= 2. 构建代码面板 =================
+function escapeHtml(s) {
+  return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+(function buildCode() {
+  const el = document.getElementById('code');
+  let html = '';
+  C_SOURCE.forEach((line, i) => {
+    const content = line === '' ? '&nbsp;' : escapeHtml(line);
+    html += `<div class="cl" id="cl${i}"><span class="ln">${i+1}</span><span class="ct">${content}</span></div>`;
+  });
+  el.innerHTML = html;
+})();
+
+// ================= 3. 状态与模型 =================
+let live = { nodes: {}, order: [], prior: {}, next: {} };
+let timeline = [];
+let stepIdx = -1;
+let nodeSeq = 0;
+let autoTimer = null;
+
+function addStep(narration, lines, opts) {
+  opts = opts || {};
+  timeline.push({
+    snap: {
+      nodes: JSON.parse(JSON.stringify(live.nodes)),
+      order: live.order.slice(),
+      prior: JSON.parse(JSON.stringify(live.prior)),
+      next: JSON.parse(JSON.stringify(live.next))
+    },
+    pKey: opts.pKey || null,
+    sKey: opts.sKey || null,
+    vars: opts.vars || {},
+    narration,
+    lines: lines || []
+  });
+}
+
+// ================= 4. 渲染 SVG =================
+const NODE_W = 96, NODE_H = 56, GAP = 64, X0 = 40, Y0 = 110;
+
+function render(step) {
+  const svg = document.getElementById('svg');
+  if (!step) { svg.innerHTML = ''; return; }
+  const S = step.snap;
+  const pos = {};
+  S.order.forEach((k, i) => { pos[k] = { x: X0 + i * (NODE_W + GAP), y: Y0 }; });
+  const freeKeys = Object.keys(S.nodes).filter(k => !S.order.includes(k));
+  freeKeys.forEach((k, i) => { pos[k] = { x: X0 + (S.order.length + i) * (NODE_W + GAP), y: Y0 }; });
+
+  const totalNodes = S.order.length + freeKeys.length;
+  const W = Math.max(X0 * 2 + totalNodes * NODE_W + Math.max(0, totalNodes - 1) * GAP, 720);
+  const H = 260;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+
+  let html = `<defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#3b6fe0"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.12"/>
+    </filter>
+  </defs>`;
+
+  // 画边
+  Object.keys(S.nodes).forEach(k => {
+    const nk = S.next[k];
+    if (!nk || !pos[nk]) return;
+    if (nk === k) { html += drawSelfLoop(pos[k]); return; }
+    const i = S.order.indexOf(k), j = S.order.indexOf(nk);
+    html += drawEdge(pos[k], pos[nk], i, j, S.order.length);
+  });
+
+  // 画节点
+  Object.keys(pos).forEach(k => { html += drawNode(k, pos[k], S, step); });
+
+  svg.innerHTML = html;
+}
+
+function drawEdge(a, b, i, j, n) {
+  const x1 = a.x + NODE_W, y1 = a.y + NODE_H / 2;
+  const x2 = b.x, y2 = b.y + NODE_H / 2;
+  if (i >= 0 && j === i + 1) return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#3b6fe0" stroke-width="2" marker-end="url(#arr)" marker-start="url(#arr)"/>`;
+  const cx = (x1 + x2) / 2, cy = a.y - 70;
+  if (i === n - 1 && j === 0) return `<path d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}" fill="none" stroke="#3b6fe0" stroke-width="2" marker-end="url(#arr)" marker-start="url(#arr)"/>`;
+  return `<path d="M ${x1} ${y1} Q ${cx} ${a.y - 40} ${x2} ${y2}" fill="none" stroke="#3b6fe0" stroke-width="2" marker-end="url(#arr)" marker-start="url(#arr)" stroke-dasharray="${j < 0 ? '6 4' : ''}"/>`;
+}
+
+function drawSelfLoop(p) {
+  const x = p.x + NODE_W / 2, y = p.y;
+  return `<path d="M ${x - 15} ${y} C ${x - 70} ${y - 80} ${x + 70} ${y - 80} ${x + 15} ${y}" fill="none" stroke="#3b6fe0" stroke-width="2" marker-end="url(#arr)" marker-start="url(#arr)"/>`;
+}
+
+function drawNode(k, p, S, step) {
+  const nd = S.nodes[k], isHead = nd.isHead, isP = step.pKey === k, isS = step.sKey === k, isFree = !S.order.includes(k);
+  let stroke = '#3b6fe0', fill = '#dbeafe', textColor = '#1e3a8a';
+  if (isHead) { stroke = '#f59e0b'; fill = '#fef3c7'; textColor = '#92400e'; }
+  if (isP) stroke = '#e5484d';
+  if (isS) stroke = '#10b981';
+  const sw = (isP || isS) ? 3 : 2, dash = isFree ? ' stroke-dasharray="6 4"' : '', opacity = isFree ? 0.7 : 1;
+  const label = isHead ? '头结点' : (nd.data !== null && nd.data !== undefined ? nd.data : '?');
+  const fontSize = isHead ? 16 : 22;
+
+  let out = `<g filter="url(#shadow)" opacity="${opacity}"><rect x="${p.x}" y="${p.y}" width="${NODE_W}" height="${NODE_H}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dash}/>`;
+  out += `<text x="${p.x + NODE_W / 2}" y="${p.y + NODE_H / 2 + 7}" text-anchor="middle" font-size="${fontSize}" font-weight="700" fill="${textColor}">${escapeHtml(String(label))}</text></g>`;
+
+  const labels = [];
+  if (isP) labels.push({ text: 'p', color: '#e5484d' });
+  if (isS) labels.push({ text: 's', color: '#10b981' });
+  if (labels.length) {
+    const totalW = labels.length * 30 + (labels.length - 1) * 4;
+    let lx = p.x + NODE_W / 2 - totalW / 2;
+    labels.forEach(lab => {
+      out += `<rect x="${lx}" y="${p.y - 30}" width="30" height="22" rx="6" fill="${lab.color}"/><text x="${lx + 15}" y="${p.y - 14}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${lab.text}</text>`;
+      lx += 34;
+    });
+  }
+  return out;
+}
+
+// ================= 5. 变量面板 =================
+function renderVars(step) {
+  const el = document.getElementById('vars');
+  if (!step) { el.innerHTML = '<div style="color:#94a3b8;font-size:12.5px;">暂无数据</div>'; return; }
+  const S = step.snap, v = step.vars || {};
+  let html = '';
+  if (v.d !== undefined) html += varRow('d', v.d === 1 ? '1（正向）' : '0（反向）');
+  if (v.idx !== undefined) html += varRow('idx', v.idx);
+  if (v.cnt !== undefined) html += varRow('cnt', v.cnt);
+  if (step.pKey) html += varRow('p', step.pKey === 'H' ? 'L（头结点）' : step.pKey, true);
+  if (step.sKey) html += varRow('s', step.sKey, true);
+  html += '<div class="node-list"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">结点列表</div>';
+  const allKeys = S.order.concat(Object.keys(S.nodes).filter(k => !S.order.includes(k)));
+  if (!allKeys.length) html += '<div style="color:#94a3b8;font-size:12px;">（链表为空）</div>';
+  allKeys.forEach(k => {
+    const nd = S.nodes[k], isHead = nd.isHead, isFree = !S.order.includes(k);
+    const name = k === 'H' ? '头结点' : k;
+    const pri = S.prior[k] === 'H' ? '头' : (S.prior[k] || '—');
+    const nex = S.next[k] === 'H' ? '头' : (S.next[k] || '—');
+    const data = isHead ? '—' : (nd.data !== null ? nd.data : '?');
+    html += `<div class="node-item" style="${isFree ? 'opacity:0.55' : ''}"><span class="name">${name}</span><span>data:${data} | prior:${pri} | next:${nex}</span></div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+function varRow(k, v, hl) {
+  return `<div class="var-row ${hl ? 'hl' : ''}"><span class="k">${k}</span><span class="v">${escapeHtml(String(v))}</span></div>`;
+}
+
+// ================= 6. 代码高亮 =================
+function highlightLines(lines) {
+  document.querySelectorAll('.cl.hl').forEach(el => el.classList.remove('hl'));
+  if (!lines || !lines.length) return;
+  let firstEl = null;
+  lines.forEach(i => {
+    const el = document.getElementById('cl' + i);
+    if (el) { el.classList.add('hl'); if (!firstEl) firstEl = el; }
+  });
+  if (firstEl) {
+    const codeWrap = document.getElementById('codeWrap');
+    codeWrap.scrollTo({ top: Math.max(0, firstEl.offsetTop - codeWrap.clientHeight / 2 + 20), behavior: 'smooth' });
+  }
+}
+
+// ================= 7. 时间线构建 =================
+function buildInit() {
+  timeline = []; stepIdx = -1; nodeSeq = 0;
+  live = { nodes: {}, order: [], prior: {}, next: {} };
+  live.nodes['H'] = { isHead: true, data: null };
+  addStep('InitList()：malloc 为头结点申请内存空间。', [L.INIT_MALLOC]);
+  live.next['H'] = 'H';
+  addStep('h->next = h：头结点的 next 指向自己。', [L.INIT_NEXT], { pKey: 'H' });
+  live.prior['H'] = 'H';
+  addStep('h->prior = h：头结点的 prior 也指向自己，双向循环链表初始化完成（空表）。', [L.INIT_PRIOR], { pKey: 'H' });
+  live.order.push('H');
+  addStep('return h：返回头结点 L。', [L.INIT_RETURN], { pKey: 'H' });
+  for (let v = 1; v <= 5; v++) insertNode(live.prior['H'], v);
+}
+
+function insertNode(pKey, val) {
+  nodeSeq++; const sKey = 'N' + nodeSeq;
+  live.nodes[sKey] = { isHead: false, data: null };
+  addStep(`InsertAfter：为 s 申请内存。`, [L.INS_MALLOC], { pKey, sKey });
+  live.nodes[sKey].data = val;
+  addStep(`s->data = ${val}：把值写入新结点。`, [L.INS_DATA], { pKey, sKey });
+  const oldNext = live.next[pKey];
+  live.next[sKey] = oldNext;
+  addStep(`【第 1 条指针】s->next = p->next：s 的后继先指向 ${oldNext === 'H' ? '头结点' : oldNext}。`, [L.INS_NEXT], { pKey, sKey });
+  live.prior[sKey] = pKey;
+  addStep(`【第 2 条指针】s->prior = p：s 的前驱指向 ${pKey === 'H' ? '头结点' : pKey}。`, [L.INS_PRIOR], { pKey, sKey });
+  live.prior[oldNext] = sKey;
+  addStep(`【第 3 条指针】p->next->prior = s：把后继的 prior 改成 s。`, [L.INS_PNP], { pKey, sKey });
+  live.next[pKey] = sKey;
+  const i = live.order.indexOf(pKey); live.order.splice(i + 1, 0, sKey);
+  addStep(`【第 4 条指针】p->next = s：新结点正式接入链表，插入完成。`, [L.INS_PNEXT], { pKey, sKey });
+}
+
+function locateSteps(d, idx) {
+  let pKey = (d === 1) ? live.next['H'] : live.prior['H'];
+  if (!pKey) pKey = 'H';
+  addStep(`调用 LocateByIndex(L, ${idx}, ${d})：${d === 1 ? 'p = L->next（正向）' : 'p = L->prior（反向）'}，cnt = 1`, [d === 1 ? L.LOC_PNEXT : L.LOC_PPRIOR], { pKey, vars: { d, idx, cnt: 1 } });
+  let cnt = 1, guard = 0;
+  while (pKey !== 'H' && cnt < idx && guard++ < 50) {
+    cnt++; pKey = (d === 1) ? live.next[pKey] : live.prior[pKey];
+    addStep(`cnt = ${cnt}，p = p->${d === 1 ? 'next' : 'prior'}（指向 ${pKey === 'H' ? '头结点' : pKey}）`, [L.LOC_CNT, d === 1 ? L.LOC_MNEXT : L.LOC_MPRIOR], { pKey, vars: { d, idx, cnt } });
+  }
+  addStep(`循环结束，LocateByIndex 返回 p = ${pKey === 'H' ? 'L（头结点，位置不存在）' : pKey}`, [L.LOC_RETURN], { pKey, vars: { d, idx, cnt } });
+  return pKey;
+}
+
+function buildInsert(d, idx, val) {
+  timeline = []; stepIdx = -1;
+  const pKey = locateSteps(d, idx);
+  if (pKey === 'H') { addStep(`LocateByIndex 返回头结点 L —— 第 ${idx} 个位置不存在，不执行插入。`, [L.LOC_RETURN], { pKey: 'H' }); return; }
+  insertNode(pKey, val);
+}
+
+function buildDelete(d, idx) {
+  timeline = []; stepIdx = -1;
+  const pKey = locateSteps(d, idx);
+  if (pKey === 'H') { addStep(`LocateByIndex 返回头结点 L —— 第 ${idx} 个位置不存在，不执行删除。`, [L.LOC_RETURN], { pKey: 'H' }); return; }
+  addStep(`调用 DeleteNode(p)：先判断 p->next == p && p->prior == p（仅当只有头结点时成立），此处不成立。`, [L.DEL_CHECK], { pKey });
+  const prv = live.prior[pKey], nxt = live.next[pKey];
+  live.next[prv] = nxt;
+  addStep(`【第 1 条指针】p->prior->next = p->next：让前驱的 next 跳过 p。`, [L.DEL_P2N], { pKey });
+  live.prior[nxt] = prv;
+  addStep(`【第 2 条指针】p->next->prior = p->prior：让后继的 prior 回指前驱。`, [L.DEL_N2P], { pKey });
+  delete live.nodes[pKey]; delete live.prior[pKey]; delete live.next[pKey];
+  live.order = live.order.filter(k => k !== pKey);
+  addStep(`free(p)：释放结点 ${pKey} 的内存，它从链表中彻底消失。`, [L.DEL_FREE], {});
+}
+
+// ================= 8. 步骤控制 =================
+function updateButtons() {
+  const n = timeline.length;
+  document.getElementById('btnPrev').disabled = (n === 0 || stepIdx <= 0);
+  document.getElementById('btnStep').disabled = (n === 0 || stepIdx >= n - 1);
+  document.getElementById('btnAuto').disabled = (n === 0);
+  document.getElementById('btnAuto').textContent = autoTimer ? '⏸ 暂停' : '▶ 自动播放';
+  document.getElementById('stepInfo').textContent = n === 0 ? '第 0 / 0 步' : `第 ${stepIdx + 1} / ${n} 步`;
+}
+
+function showStep(i) {
+  if (!timeline.length) { updateButtons(); return; }
+  stepIdx = Math.max(0, Math.min(i, timeline.length - 1));
+  const step = timeline[stepIdx];
+  render(step); renderVars(step); highlightLines(step.lines);
+  document.getElementById('narration').textContent = step.narration;
+  updateButtons();
+}
+
+function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; } updateButtons(); }
+function startAuto() {
+  stopAuto(); if (!timeline.length) return;
+  if (stepIdx >= timeline.length - 1) stepIdx = -1;
+  autoTimer = setInterval(() => {
+    if (stepIdx >= timeline.length - 1) { stopAuto(); return; }
+    showStep(stepIdx + 1);
+  }, 900);
+  updateButtons();
+}
+
+// ================= 9. 事件绑定 =================
+document.getElementById('btnInit').onclick = () => { stopAuto(); buildInit(); showStep(0); };
+document.getElementById('btnInsert').onclick = () => {
+  if (!live.nodes['H']) { alert('请先初始化链表'); return; }
+  stopAuto();
+  const d = parseInt(document.getElementById('selDir').value);
+  const k = parseInt(document.getElementById('inpK').value);
+  const val = parseInt(document.getElementById('inpVal').value);
+  if (isNaN(k) || k < 1) { alert('位置 k 必须 ≥ 1'); return; }
+  if (isNaN(val)) { alert('请输入整数'); return; }
+  buildInsert(d, k, val); showStep(0);
+};
+document.getElementById('btnDel').onclick = () => {
+  if (!live.nodes['H']) { alert('请先初始化链表'); return; }
+  stopAuto();
+  const d = parseInt(document.getElementById('selDir').value);
+  const k = parseInt(document.getElementById('inpK').value);
+  if (isNaN(k) || k < 1) { alert('位置 k 必须 ≥ 1'); return; }
+  buildDelete(d, k); showStep(0);
+};
+document.getElementById('btnReset').onclick = () => {
+  stopAuto(); live = { nodes: {}, order: [], prior: {}, next: {} };
+  timeline = []; stepIdx = -1; nodeSeq = 0;
+  document.getElementById('svg').innerHTML = '';
+  document.getElementById('narration').textContent = '已重置，点击「初始化链表」开始演示。';
+  document.getElementById('vars').innerHTML = '<div style="color:#94a3b8;font-size:12.5px;">暂无数据</div>';
+  highlightLines([]); updateButtons();
+};
+document.getElementById('btnPrev').onclick = () => { stopAuto(); showStep(stepIdx - 1); };
+document.getElementById('btnStep').onclick = () => { stopAuto(); showStep(stepIdx + 1); };
+document.getElementById('btnAuto').onclick = () => { if (autoTimer) stopAuto(); else startAuto(); };
+
+// ================= 10. 知识图谱交互（点击高亮代码） =================
+document.querySelectorAll('.kg-tag').forEach(tag => {
+  tag.addEventListener('click', function() {
+    document.querySelectorAll('.kg-tag').forEach(t => t.classList.remove('active'));
+    this.classList.add('active');
+    
+    const target = this.dataset.target;
+    if (!target) return;
+    
+    // 根据知识图谱标签，定位到代码中的对应行
+    let startLine = 0;
+    if (target === 'struct') startLine = 9;
+    else if (target === 'data') startLine = 11;
+    else if (target === 'prior') startLine = 12;
+    else if (target === 'next') startLine = 13;
+    else if (target === 'InitList') startLine = 16;
+    else if (target === 'InsertAfter') startLine = 25;
+    else if (target === 'DeleteNode') startLine = 38;
+    else if (target === 'LocateByIndex') startLine = 51;
+    else if (target === 'free') startLine = 43;
+    
+    // 高亮该行并滚动到可视区
+    highlightLines([startLine]);
+    const codeWrap = document.getElementById('codeWrap');
+    const el = document.getElementById('cl' + startLine);
+    if (el) codeWrap.scrollTo({ top: Math.max(0, el.offsetTop - 20), behavior: 'smooth' });
+  });
+});
+
+// 初始状态
+updateButtons();
+document.getElementById('svg').innerHTML = '<text x="360" y="140" text-anchor="middle" font-size="15" fill="#94a3b8">点击「初始化链表」开始演示</text>';
+</script>
+</body>
+</html>

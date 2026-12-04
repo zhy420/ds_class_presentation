@@ -1,0 +1,10 @@
+{
+  "slug": "ch02-polynomial",
+  "demos": [
+    "多项式加减乘_讲解.html"
+  ],
+  "pptx": "多项式加减乘_讲解.pptx",
+  "codes": [
+    "多项式加减乘(2).cpp"
+  ]
+}

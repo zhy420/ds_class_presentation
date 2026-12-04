@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>数据结构 · 断点知识图谱</title>
+<style>
+:root{
+  color-scheme: light;
+  --page:#f9f9f7;
+  --surface:#fcfcfb;
+  --surface-2:#f4f3ef;
+  --ink:#0b0b0b;
+  --ink-2:#52514e;
+  --muted:#898781;
+  --hairline:#e1e0d9;
+  --axis:#c3c2b7;
+  --ring:rgba(11,11,11,0.10);
+  --debug:#eb6834;
+  --ds:#2a78d6;
+  --algo:#1baf7a;
+  --bp:#e34948;
+  --focus:#e87ba4;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --page:#0d0d0d;
+    --surface:#1a1a19;
+    --surface-2:#22221f;
+    --ink:#ffffff;
+    --ink-2:#c3c2b7;
+    --muted:#898781;
+    --hairline:#2c2c2a;
+    --axis:#383835;
+    --ring:rgba(255,255,255,0.10);
+    --debug:#d95926;
+    --ds:#3987e5;
+    --algo:#199e70;
+    --bp:#e66767;
+    --focus:#d55181;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --page:#0d0d0d;
+  --surface:#1a1a19;
+  --surface-2:#22221f;
+  --ink:#ffffff;
+  --ink-2:#c3c2b7;
+  --muted:#898781;
+  --hairline:#2c2c2a;
+  --axis:#383835;
+  --ring:rgba(255,255,255,0.10);
+  --debug:#d95926;
+  --ds:#3987e5;
+  --algo:#199e70;
+  --bp:#e66767;
+  --focus:#d55181;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 20px 48px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:6px 0 16px;border-bottom:1px solid var(--hairline)}
+header h1{font-size:20px;margin:0;font-weight:650}
+header .sub{font-size:13px;color:var(--ink-2);margin-top:2px}
+header .spacer{flex:1}
+button{font:inherit;cursor:pointer;border:1px solid var(--ring);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 13px;font-size:13px}
+button:hover{background:var(--surface-2)}
+button:active{transform:translateY(1px)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:14px 0 6px}
+.legend .li{display:flex;align-items:center;gap:6px}
+.legend .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.layout{display:grid;grid-template-columns:1fr 290px;gap:16px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:16px 18px}
+.panel h2{font-size:13px;margin:0 0 6px;font-weight:650;color:var(--ink-2)}
+svg#graph{width:100%;height:auto;display:block}
+#graph .edge{stroke:var(--axis);stroke-width:1.4;transition:stroke .2s,stroke-width .2s,opacity .2s}
+#graph .elabel{fill:var(--muted);font-size:9px;pointer-events:none}
+#graph .node{cursor:pointer;transition:opacity .25s}
+#graph .node circle{stroke:var(--surface);stroke-width:2;transition:stroke .2s,stroke-width .2s}
+#graph .node text.nl{fill:var(--ink);font-size:12px;font-weight:600;text-anchor:middle}
+#graph .node text.central{fill:#fff;font-size:18px;font-weight:700;text-anchor:middle}
+#graph .central-ring{fill:none;stroke:var(--bp);stroke-width:2;opacity:.6}
+#graph .node.dim{opacity:.28}
+#graph .node.sel circle{stroke:var(--focus);stroke-width:3.5}
+#graph .edge.on{stroke:var(--focus);stroke-width:2.4}
+#graph .edge.off{opacity:.15}
+/* 详情卡 */
+.detail{min-height:120px}
+.detail h3{font-size:16px;margin:0 0 4px;color:var(--ink)}
+.detail .cat{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;color:#fff;margin-bottom:8px}
+.detail .desc{font-size:13px;color:var(--ink-2)}
+.detail .rels{margin-top:10px;font-size:12px;color:var(--muted);border-top:1px solid var(--hairline);padding-top:8px}
+.detail .rels b{color:var(--ink-2);font-weight:600}
+.detail .hint{font-size:12px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>数据结构 · 断点知识图谱</h1>
+      <div class="sub">围绕「断点」的数据结构与调试机制关系图 —— 点击节点查看说明，悬停查看关系</div>
+    </div>
+    <div class="spacer"></div>
+    <button id="themeBtn">🌓 深色</button>
+    <button id="resetBtn">⟲ 重置高亮</button>
+  </header>
+
+  <div class="legend">
+    <span class="li"><span class="sw" style="background:var(--debug)"></span>调试机制</span>
+    <span class="li"><span class="sw" style="background:var(--ds)"></span>数据结构</span>
+    <span class="li"><span class="sw" style="background:var(--algo)"></span>算法 / 参数传递</span>
+    <span class="li"><span class="sw" style="background:var(--focus)"></span>当前选中</span>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>关系图谱（点击节点查看详情）</h2>
+      <svg id="graph" viewBox="0 0 900 560" role="img" aria-label="断点相关知识图谱"></svg>
+    </div>
+    <div class="panel detail" id="detail">
+      <h2>节点详情</h2>
+      <div id="detailBody"><p class="hint">点击左侧任意节点，查看它的说明与关联关系。</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---- 数据 ---- */
+const NODES = [
+  {id:'断点',     label:'断点',     cat:'debug', x:480, y:300, r:46, central:true, desc:'程序运行到此处暂停，是调试的核心手段'},
+  {id:'调试器',   label:'调试器',   cat:'debug', x:150, y:120, r:30, desc:'集成开发环境(IDE)中的调试工具，负责管理断点'},
+  {id:'单步执行', label:'单步执行', cat:'debug', x:350, y:82,  r:30, desc:'断点暂停后逐条执行语句，观察变量变化'},
+  {id:'条件断点', label:'条件断点', cat:'debug', x:610, y:82,  r:32, desc:'满足条件才暂停的断点，避免无效中断'},
+  {id:'调用栈',   label:'调用栈',   cat:'debug', x:850, y:170, r:30, desc:'断点暂停时查看函数调用层级(main→MergeList)'},
+  {id:'监视窗口', label:'监视窗口', cat:'debug', x:850, y:330, r:30, desc:'断点处查看/监视变量 i、j、k 与数组值'},
+  {id:'顺序表',   label:'顺序表',   cat:'ds',    x:250, y:460, r:30, desc:'本程序调试的对象：data 数组 + length 长度'},
+  {id:'数组',     label:'数组',     cat:'ds',    x:90,  y:360, r:26, desc:'顺序表的底层存储结构，连续内存'},
+  {id:'链表',     label:'链表',     cat:'ds',    x:360, y:512, r:26, desc:'同为线性表，结点离散存放，用指针连接'},
+  {id:'栈',       label:'栈',       cat:'ds',    x:138, y:512, r:24, desc:'后进先出(LIFO)，函数调用栈的底层结构'},
+  {id:'队列',     label:'队列',     cat:'ds',    x:28,  y:468, r:24, desc:'先进先出(FIFO)，可用链表/数组实现'},
+  {id:'归并排序', label:'归并排序', cat:'algo',  x:620, y:460, r:30, desc:'本程序算法：合并两个有序表为新的有序表'},
+  {id:'二分查找', label:'二分查找', cat:'algo',  x:790, y:504, r:28, desc:'有序顺序表可进行二分查找(折半查找)'},
+  {id:'参数传递', label:'值/指针传递', cat:'algo', x:762, y:82, r:30, desc:'MergeList 中 A、B 值传递，C 指针传递'},
+];
+const EDGES = [
+  {from:'调试器', to:'断点',     label:'设置断点'},
+  {from:'断点',   to:'单步执行', label:'暂停后单步'},
+  {from:'断点',   to:'条件断点', label:'一种断点'},
+  {from:'断点',   to:'调用栈',   label:'查看调用栈'},
+  {from:'断点',   to:'监视窗口', label:'监视变量'},
+  {from:'调用栈', to:'栈',       label:'基于栈结构'},
+  {from:'监视窗口',to:'顺序表',  label:'查看变量'},
+  {from:'顺序表', to:'数组',     label:'数组存储'},
+  {from:'顺序表', to:'链表',     label:'同为线性表'},
+  {from:'顺序表', to:'归并排序', label:'本程序算法'},
+  {from:'顺序表', to:'参数传递', label:'值/指针传递'},
+  {from:'顺序表', to:'二分查找', label:'有序表可折半'},
+  {from:'队列',   to:'链表',     label:'可链表实现'},
+];
+const CAT_COLOR = {debug:'var(--debug)', ds:'var(--ds)', algo:'var(--algo)'};
+const CAT_NAME = {debug:'调试机制', ds:'数据结构', algo:'算法 / 参数传递'};
+const nodeById = Object.fromEntries(NODES.map(n=>[n.id,n]));
+
+// 邻接关系
+const neighbors = {};
+for(const e of EDGES){
+  (neighbors[e.from] = neighbors[e.from]||[]).push(e.to);
+  (neighbors[e.to]   = neighbors[e.to]  ||[]).push(e.from);
+}
+
+function renderGraph(){
+  const svg=document.getElementById('graph');
+  let h='';
+  EDGES.forEach((e,ei)=>{
+    const a=nodeById[e.from], b=nodeById[e.to];
+    const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    h += `<line class="edge" id="e-${ei}" data-from="${e.from}" data-to="${e.to}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+    h += `<text class="elabel" x="${mx}" y="${my}" text-anchor="middle">${e.label}</text>`;
+  });
+  for(const n of NODES){
+    const fill=CAT_COLOR[n.cat];
+    h += `<g class="node" id="g-${n.id}" data-id="${n.id}" tabindex="0">`;
+    h += `<title>${n.label}（${CAT_NAME[n.cat]}）：${n.desc}</title>`;
+    if(n.central) h += `<circle class="central-ring" cx="${n.x}" cy="${n.y}" r="${n.r+7}"/>`;
+    h += `<circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${fill}"/>`;
+    if(n.central) h += `<text class="central" x="${n.x}" y="${n.y+6}">${n.label}</text>`;
+    else if(n.label.length<=2) h += `<text class="central" x="${n.x}" y="${n.y+5}" style="font-size:13px">${n.label}</text>`;
+    else h += `<text class="nl" x="${n.x}" y="${n.y+n.r+16}">${n.label}</text>`;
+    h += `</g>`;
+  }
+  svg.innerHTML=h;
+
+  document.querySelectorAll('#graph .node').forEach(g=>{
+    g.addEventListener('click',()=>select(g.getAttribute('data-id')));
+    g.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' ') select(g.getAttribute('data-id')); });
+  });
+}
+
+function select(id){
+  document.querySelectorAll('#graph .node').forEach(g=>{
+    const nid=g.getAttribute('data-id');
+    g.classList.toggle('sel', nid===id);
+    const isNeighbor = nid===id || (neighbors[id]||[]).includes(nid);
+    g.classList.toggle('dim', !isNeighbor);
+  });
+  document.querySelectorAll('#graph .edge').forEach(e=>{
+    const on = e.getAttribute('data-from')===id || e.getAttribute('data-to')===id;
+    e.classList.toggle('on', on);
+    e.classList.toggle('off', !on);
+  });
+  renderDetail(id);
+}
+
+function reset(){
+  document.querySelectorAll('#graph .node').forEach(g=>{
+    g.classList.remove('sel','dim');
+  });
+  document.querySelectorAll('#graph .edge').forEach(e=>{
+    e.classList.remove('on','off');
+  });
+  document.getElementById('detailBody').innerHTML = '<p class="hint">点击左侧任意节点，查看它的说明与关联关系。</p>';
+}
+
+function renderDetail(id){
+  const n=nodeById[id];
+  const rels=(neighbors[id]||[]).map(r=>nodeById[r].label).join('、');
+  document.getElementById('detailBody').innerHTML =
+    `<h3>${n.label}</h3>`+
+    `<span class="cat" style="background:${CAT_COLOR[n.cat]}">${CAT_NAME[n.cat]}</span>`+
+    `<div class="desc">${n.desc}</div>`+
+    `<div class="rels"><b>关联节点：</b>${rels}</div>`;
+}
+
+/* 主题切换 */
+const themeBtn=document.getElementById('themeBtn');
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  themeBtn.textContent = t==='dark' ? '☀️ 浅色' : '🌓 深色';
+}
+themeBtn.onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+if(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) applyTheme('dark');
+document.getElementById('resetBtn').onclick=reset;
+
+renderGraph();
+</script>
+</body>
+</html>

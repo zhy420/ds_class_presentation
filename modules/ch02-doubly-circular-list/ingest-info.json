@@ -1,0 +1,11 @@
+{
+  "slug": "ch02-doubly-circular-list",
+  "demos": [
+    "双向循环链表的插入与删除.html",
+    "知识图谱.html"
+  ],
+  "pptx": "双向循环链表的插入与删除.pptx",
+  "codes": [
+    "双向循环链表的插入与删除.cpp"
+  ]
+}

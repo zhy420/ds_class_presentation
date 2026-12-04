@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>带头结点的双向循环链表 · 插入与删除</title>
+<style>
+  :root{
+    --bg:#07111f; --bg2:#0a1626; --card:#0b1a2b; --panel:#0a1726;
+    --line:rgba(148,163,184,.16); --line2:rgba(148,163,184,.28);
+    --text:#e6eef8; --muted:#8fa3bb; --dim:#5f7288;
+    --red:#f87171; --teal:#2dd4bf; --blue:#60a5fa; --amber:#fbbf24; --violet:#c084fc;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;overflow:hidden;color:var(--text);
+    font-family:"Microsoft YaHei","Noto Sans SC","PingFang SC","Segoe UI",sans-serif;
+    background:
+      radial-gradient(circle at 16% 6%,rgba(37,99,235,.16),transparent 30%),
+      radial-gradient(circle at 88% 12%,rgba(20,184,166,.10),transparent 26%),
+      radial-gradient(circle at 50% 118%,rgba(251,146,60,.10),transparent 34%),
+      linear-gradient(150deg,#07111f 0%,#081523 52%,#050b13 100%);
+    display:flex;flex-direction:column;height:100vh;
+  }
+  /* ---------- 顶栏 ---------- */
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    padding:12px 22px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(11,26,43,.9),rgba(7,17,31,.55));backdrop-filter:blur(8px);
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  .logo{
+    width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:19px;
+    background:linear-gradient(150deg,rgba(96,165,250,.22),rgba(251,191,36,.14));
+    border:1px solid rgba(96,165,250,.35);color:#cfe3ff;flex:0 0 auto;
+  }
+  .brand h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.3px}
+  .brand p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+  .tabs{display:flex;gap:6px;background:rgba(148,163,184,.07);padding:4px;border-radius:12px;border:1px solid var(--line)}
+  .tabs button{
+    border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;
+    padding:7px 16px;border-radius:9px;transition:.2s;
+  }
+  .tabs button:hover{color:var(--text)}
+  .tabs button.active{background:linear-gradient(150deg,rgba(96,165,250,.28),rgba(96,165,250,.12));color:#dbeafe;box-shadow:inset 0 0 0 1px rgba(96,165,250,.35)}
+  /* ---------- 主体 ---------- */
+  .shell{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 392px;min-height:0}
+  .stage{min-width:0;padding:12px 14px;display:flex;flex-direction:column;min-height:0}
+  .view{display:none;height:100%;min-height:0;flex-direction:column;gap:10px}
+  .view.active{display:flex}
+  .legend-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:0 4px}
+  .lg{display:flex;align-items:center;gap:6px}
+  .lg i{width:9px;height:9px;border-radius:3px;display:block}
+  .legend-row .hint{margin-left:auto;color:var(--dim);font-size:11.5px}
+  .canvas{
+    position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(10,23,38,.85),rgba(7,17,31,.7));
+    border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  .canvas svg{width:100%;height:100%;display:block;cursor:grab}
+  .canvas svg:active{cursor:grabbing}
+  .zoomctl{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px}
+  .zoomctl button{
+    width:32px;height:32px;border-radius:9px;border:1px solid var(--line2);cursor:pointer;
+    background:rgba(13,28,46,.9);color:#cfe0f5;font-size:15px;line-height:1;transition:.15s;
+  }
+  .zoomctl button:hover{background:rgba(30,58,95,.9);color:#fff}
+  /* ---------- 图谱节点 ---------- */
+  #map .link{fill:none;stroke-linecap:round;transition:opacity .25s,stroke-width .2s}
+  #map .link.struct,#map .link.bracket,#map .link.bracketR{stroke-width:1.6;opacity:.85}
+  #map .link.helper,#map .link.insert,#map .link.del{stroke-width:1.6;opacity:.8}
+  #map .link.cross,#map .link.warn{stroke-width:1.2;opacity:.12;stroke-dasharray:4 6}
+  #map.focusing .link:not(.on){opacity:.05}
+  #map .link.on{opacity:1;stroke-width:2.2}
+  #map .link.cross.on,#map .link.warn.on{stroke-dasharray:6 4}
+  #map g.node{cursor:pointer;transition:opacity .25s}
+  #map g.node .box{transition:stroke-width .18s,fill .18s}
+  #map g.node:hover .box{stroke-width:2.2;fill:#12283f}
+  #map.focusing g.node:not(.on){opacity:.14}
+  #map.focusing g.node.on .box{stroke-width:2.2}
+  /* ---------- 右侧讲解面板 ---------- */
+  #panel{
+    border-left:1px solid var(--line);background:linear-gradient(180deg,rgba(10,23,38,.96),rgba(7,17,31,.96));
+    overflow-y:auto;padding:20px 22px 60px;font-size:13px;line-height:1.75;
+  }
+  #panel::-webkit-scrollbar{width:8px}
+  #panel::-webkit-scrollbar-thumb{background:rgba(148,163,184,.22);border-radius:4px}
+  .p-cat{
+    display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.6px;
+    color:var(--c,#60a5fa);border:1px solid color-mix(in srgb,var(--c,#60a5fa) 40%,transparent);
+    background:color-mix(in srgb,var(--c,#60a5fa) 12%,transparent);
+    padding:3px 10px;border-radius:99px;margin-bottom:12px;
+  }
+  .p-cat::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  #panel h2{font-size:17px;margin:0 0 10px;line-height:1.45;font-weight:700}
+  #panel h3{font-size:12px;margin:22px 0 8px;color:var(--muted);font-weight:600;letter-spacing:.5px}
+  .p-desc{margin:0 0 14px;color:#c3d2e4}
+  .snippet{
+    font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.7;
+    background:rgba(96,165,250,.07);border:1px solid rgba(96,165,250,.18);border-left:3px solid var(--blue);
+    border-radius:8px;padding:9px 12px;white-space:pre-wrap;color:#bcd7f7;margin-bottom:14px;
+  }
+  .p-tip{
+    border:1px solid rgba(248,113,113,.28);background:rgba(248,113,113,.07);
+    border-radius:10px;padding:10px 12px;font-size:12.5px;color:#f3c6c6;margin-bottom:14px;
+  }
+  .p-tip b{color:var(--red);margin-right:6px;font-size:11px;letter-spacing:1px}
+  .p-ok{
+    border:1px solid rgba(45,212,191,.28);background:rgba(45,212,191,.06);
+    border-radius:10px;padding:10px 12px;font-size:12.5px;color:#b6ece5;margin-bottom:14px;
+  }
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{
+    font:inherit;font-size:11.5px;cursor:pointer;color:#c3d2e4;
+    background:rgba(148,163,184,.08);border:1px solid var(--line2);border-radius:8px;
+    padding:5px 9px;transition:.15s;max-width:100%;text-align:left;
+  }
+  .chip:hover{background:rgba(96,165,250,.18);border-color:rgba(96,165,250,.5);color:#e6f0ff}
+  /* ---------- 代码块 ---------- */
+  .code{
+    font-family:Consolas,"Cascadia Mono",monospace;font-size:11.5px;line-height:1.62;
+    background:#050d18;border:1px solid var(--line);border-radius:10px;overflow-x:auto;
+    padding:8px 0;margin:0 0 16px;
+  }
+  .cl{display:flex;gap:10px;padding:0 12px;white-space:pre;border-left:3px solid transparent;color:#93a9c4}
+  .cl .cn{color:#3d5069;user-select:none;text-align:right;min-width:14px}
+  .cl.hl{background:rgba(96,165,250,.14);border-left-color:var(--blue);color:#e6f0ff}
+  .cl.hl .cn{color:#7fb0e8}
+  /* ---------- 演示区 ---------- */
+  .demo-canvas{display:grid;place-items:center;padding:6px}
+  .ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 4px}
+  .btn{
+    font:inherit;font-size:12.5px;cursor:pointer;color:#d7e5f7;
+    background:rgba(148,163,184,.09);border:1px solid var(--line2);border-radius:9px;padding:7px 14px;transition:.15s;
+  }
+  .btn:hover{background:rgba(148,163,184,.18);color:#fff}
+  .btn.primary{background:linear-gradient(150deg,rgba(96,165,250,.32),rgba(96,165,250,.14));border-color:rgba(96,165,250,.5);color:#eaf3ff}
+  .btn.primary:hover{background:linear-gradient(150deg,rgba(96,165,250,.45),rgba(96,165,250,.22))}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;padding-left:6px}
+  .chk input{accent-color:#f87171;cursor:pointer}
+  .pill{
+    margin-left:auto;font-size:12px;color:#9db4cd;background:rgba(96,165,250,.1);
+    border:1px solid rgba(96,165,250,.25);border-radius:99px;padding:4px 12px;font-variant-numeric:tabular-nums;
+  }
+  .principles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .pc{border:1px solid var(--line);background:rgba(13,28,46,.55);border-radius:12px;padding:10px 13px}
+  .pc b{display:block;font-size:12px;color:#dbe9fb;margin-bottom:3px}
+  .pc span{font-size:11.5px;color:var(--muted);line-height:1.6}
+  .pc em{font-style:normal;color:var(--amber)}
+  /* ---------- 响应式 ---------- */
+  @media (max-width:1080px){
+    .shell{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 40vh}
+    #panel{border-left:0;border-top:1px solid var(--line)}
+    .principles{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">&#8646;</div>
+    <div>
+      <h1>带头结点的双向循环链表</h1>
+      <p>结构 · 定位 · InsertAfter 五条指针 · DeleteNode 三步</p>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button data-view="map" class="active">知识图谱</button>
+    <button data-view="ins">插入五步</button>
+    <button data-view="del">删除三步</button>
+  </nav>
+</header>
+
+<div class="shell">
+  <main class="stage">
+
+    <!-- ================= 知识图谱 ================= -->
+    <section class="view active" id="v-map">
+      <div class="legend-row">
+        <span class="lg"><i style="background:#f87171"></i>结构层</span>
+        <span class="lg"><i style="background:#2dd4bf"></i>定位 / 辅助</span>
+        <span class="lg"><i style="background:#60a5fa"></i>插入</span>
+        <span class="lg"><i style="background:#fbbf24"></i>删除</span>
+        <span class="lg"><i style="background:#c084fc"></i>边界与易错</span>
+        <span class="hint">点击节点看讲解 · 滚轮缩放 · 空白处拖拽平移</span>
+      </div>
+      <div class="canvas">
+        <svg id="map" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="zoomctl">
+          <button data-z="in" title="放大">＋</button>
+          <button data-z="out" title="缩小">－</button>
+          <button data-z="fit" title="适应窗口">⤢</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 插入演示 ================= -->
+    <section class="view" id="v-ins">
+      <div class="canvas demo-canvas">
+        <svg id="svg-ins" viewBox="0 0 800 300" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="ctrl">
+        <button class="btn" data-act="prev">← 上一步</button>
+        <button class="btn primary" data-act="next">下一步 →</button>
+        <button class="btn" data-act="play">▶ 自动播放</button>
+        <button class="btn" data-act="reset">重置</button>
+        <label class="chk"><input type="checkbox" id="ins-wrong"> 反例：⑤ 先于 ④</label>
+        <span class="pill" id="ins-pill">1 / 8</span>
+      </div>
+      <div class="principles">
+        <div class="pc"><b>① 先接后断</b><span>新结点 s 的两条线（<em>s-&gt;next</em>、<em>s-&gt;prior</em>）先接好，再去动 p 的链。</span></div>
+        <div class="pc"><b>② 反序最后</b><span><em>p-&gt;next = s</em> 必须是最后一句，因为它是唯一会破坏 <em>p-&gt;next</em> 原值的语句。</span></div>
+        <div class="pc"><b>③ 删前必改</b><span>前驱、后继两条链都绕过 p 之后，才能 <em>free(p)</em>。</span></div>
+      </div>
+    </section>
+
+    <!-- ================= 删除演示 ================= -->
+    <section class="view" id="v-del">
+      <div class="canvas demo-canvas">
+        <svg id="svg-del" viewBox="0 0 800 300" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="ctrl">
+        <button class="btn" data-act="prev">← 上一步</button>
+        <button class="btn primary" data-act="next">下一步 →</button>
+        <button class="btn" data-act="play">▶ 自动播放</button>
+        <button class="btn" data-act="reset">重置</button>
+        <label class="chk"><input type="checkbox" id="del-wrong"> 反例：只改 next 就 free</label>
+        <span class="pill" id="del-pill">1 / 6</span>
+      </div>
+      <div class="principles">
+        <div class="pc"><b>① 两条链都要摘</b><span>只改 <em>prior-&gt;next</em> 不改 <em>next-&gt;prior</em>，反向遍历会踩到已释放内存。</span></div>
+        <div class="pc"><b>② 先摘链再 free</b><span><em>free</em> 之后 p 就是悬空指针，任何字段都不能再读。</span></div>
+        <div class="pc"><b>③ 三处校验</b><span>p 为空、只剩头结点、p 本身是头结点，都不能进入删除流程。</span></div>
+      </div>
+    </section>
+
+  </main>
+
+  <aside id="panel"></aside>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   0. 基础工具
+   ========================================================= */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* =========================================================
+   1. 知识图谱数据
+   ========================================================= */
+const CAT = {
+  struct: { name: "结构层",     color: "#f87171" },
+  helper: { name: "定位 / 辅助", color: "#2dd4bf" },
+  insert: { name: "插入操作",   color: "#60a5fa" },
+  del:    { name: "删除操作",   color: "#fbbf24" },
+  warn:   { name: "边界与易错", color: "#c084fc" }
+};
+
+const COLS = [
+  { title: "① 结构层",    sub: "哨兵 + 三个字段，首尾成环", color: "#f87171" },
+  { title: "② 定位 / 辅助", sub: "先拿到 p，再谈改指针",     color: "#2dd4bf" },
+  { title: "③ 插入",      sub: "InsertAfter · 五条指针",    color: "#60a5fa" },
+  { title: "④ 删除",      sub: "DeleteNode · 三步",         color: "#fbbf24" }
+];
+
+const NODES = [
+  /* ---------- 结构层 ---------- */
+  { id: "0", cat: "struct", col: 0, row: 0, l1: "带头结点的双向循环链表", l2: "哨兵 + 三字段，首尾相接成环",
+    d: "每个结点由三部分组成：data 存元素，prior 指向前驱，next 指向后继。尾结点的 next 回到头结点，头结点的 prior 指向尾结点，整条链首尾相接成一个环，因此没有 NULL 结尾。",
+    tip: "循环链表不能用 p != NULL 判断遍历结束，必须用 p != L。" },
+
+  { id: "1", cat: "struct", col: 0, row: 1, l1: "头结点 L（哨兵）", l2: "next 指首元，prior 指尾元",
+    d: "头结点不存有效数据，只负责把环撑住。有了它，在首元之前插入、删除首元都不必修改链表入口指针，全部退化成“改邻居指针”这一个统一动作。",
+    code: "L->next  = 首元结点;\nL->prior = 尾结点;   // 空表时都指向 L 自己",
+    tip: "头结点是哨兵，不是数据结点，不能拿来当 p 删除。" },
+
+  { id: "2", cat: "struct", col: 0, row: 2, l1: "数据域 data", l2: "只存元素值",
+    d: "存放元素本身。删除时 data 的内容无所谓，重要的是先把两条链摘干净，再 free。" },
+
+  { id: "3", cat: "struct", col: 0, row: 3, l1: "前驱指针 prior", l2: "反向遍历的唯一依据",
+    d: "指向前一个结点。有它才能在 O(1) 时间内找到前驱，才能在 p 之前插入、或直接删除 p。只维护 next 不维护 prior，是双向链表最常见的一整类 bug。" },
+
+  { id: "4", cat: "struct", col: 0, row: 4, l1: "后继指针 next", l2: "尾结点指回头结点",
+    d: "指向后一个结点，是正向遍历的方向。尾结点的 next 不是 NULL，而是回到头结点 —— 这正是“循环”两个字的来历。" },
+
+  /* ---------- 定位 / 辅助 ---------- */
+  { id: "6", cat: "helper", col: 1, row: 0, l1: "初始化 InitList(&L)", l2: "h->next = h; h->prior = h;",
+    d: "申请头结点后，两条指针都指向自己，得到一条空环。少写其中一条，后面的遍历立刻跑飞。",
+    code: "h = (DNode *)malloc(sizeof(DNode));\nif (!h) return ERROR;\nh->next  = h;\nh->prior = h;      // 空表形态",
+    tip: "判空用 L->next == L，不要用 L->next == NULL。" },
+
+  { id: "7", cat: "helper", col: 1, row: 1, l1: "定位 LocateByIndex(L,i,d)", l2: "先拿到 p，再谈改指针",
+    d: "按序号 i 和方向 d 找到目标结点，返回 p。插入和删除的入参都是“结点指针”而不是“序号”，定位是它们共同的前置步骤。",
+    code: "DNode *LocateByIndex(LinkList L, int i, int d);\n// 找到返回 p，找不到返回 NULL",
+    tip: "找不到时必须返回 NULL，调用方才有机会做参数校验。" },
+
+  { id: "8", cat: "helper", col: 1, row: 2, l1: "正向 d=1：p = L->next", l2: "从首元结点开始",
+    d: "沿 next 一路向后。因为带头结点，真正的首元是 L->next，而不是 L 本身。" },
+
+  { id: "9", cat: "helper", col: 1, row: 3, l1: "反向 d=0：p = L->prior", l2: "从尾结点开始",
+    d: "沿 prior 一路向前。这是双向链表独有的能力，也正是删除时必须同步维护 prior 的理由。" },
+
+  { id: "10", cat: "helper", col: 1, row: 4, l1: "循环终止 p != L", l2: "循环链表没有 NULL 结尾",
+    d: "走到头结点说明已经绕完一圈。少写这个条件就是死循环；写成 p != NULL 则永远为真。",
+    tip: "拿不到“回到头结点”这个信号，是循环链表最典型的死循环来源。" },
+
+  /* ---------- 插入 ---------- */
+  { id: "11", cat: "insert", col: 2, row: 0, l1: "InsertAfter(p, e)", l2: "在 p 之后插入新结点 s",
+    d: "五条赋值语句，一共改写 4 个指针：s 的 data、s 的 next、s 的 prior、后继结点的 prior、以及 p 的 next。难点不在“写对五句”，而在“顺序不能错”。" },
+
+  { id: "12", cat: "insert", col: 2, row: 1, l1: "参数校验 p != NULL", l2: "定位失败时 p 可能是 NULL",
+    d: "直接 p->next 会段错误。凡是接收结点指针的函数，第一件事都应该是判空。" },
+
+  { id: "13", cat: "insert", col: 2, row: 2, l1: "申请结点 s", l2: "malloc + 判空",
+    d: "此时 s 只是一块游离的内存，链表本身没有任何变化。先分配成功、再动老链，是保证异常安全的基本套路。",
+    tip: "malloc 之后不判空，一旦返回 NULL，下一步 s->data 就是空指针解引用。" },
+
+  { id: "14", cat: "insert", col: 2, row: 3, l1: "s->data = e", l2: "填数据，不影响链结构",
+    d: "这一句放在哪都行，但习惯上先做，让 s 成为一个“内容完整”的结点。" },
+
+  { id: "15", cat: "insert", col: 2, row: 4, l1: "s->next = p->next", l2: "读到的必须是原来的后继",
+    d: "此刻 p->next 还没被改写，读到的才是真正的后继 C。这句一旦挪到 ⑤ 之后，读到的就是 s 自己，后继链当场断掉。",
+    tip: "改写 p->next 之前，所有需要读 p->next 的语句都必须是“已经执行过”的状态。" },
+
+  { id: "16", cat: "insert", col: 2, row: 5, l1: "s->prior = p", l2: "新结点两条线先接好",
+    d: "至此 s 的 next 和 prior 都指向了真实结点，它是一个“完整结点”，但还不在链上 —— 这正是最安全的中间状态。",
+    tip: "② 和 ③ 之间顺序可以互换，因为都只写 s 自己的字段；④ 和 ⑤ 则绝对不行。" },
+
+  { id: "17", cat: "insert", col: 2, row: 6, l1: "p->next->prior = s", l2: "改的是“后继的回指”",
+    d: "此刻 p->next 仍指向 C，所以这句等价于 C->prior = s。它必须早于 ⑤ 执行。",
+    tip: "若先执行 ⑤，p->next 已经是 s，这句就变成 s->prior = s —— 新结点自指，前驱链断裂，反向遍历直接死循环。" },
+
+  { id: "18", cat: "insert", col: 2, row: 7, l1: "p->next = s", l2: "最后一步才断开 p 到 C",
+    d: "一旦执行，p 的后继正式变成 s。所以任何还需要读取 p->next 的语句，都必须排在它前面。" },
+
+  /* ---------- 删除 ---------- */
+  { id: "19", cat: "del", col: 3, row: 0, l1: "DeleteNode(p)", l2: "删除 p，p 不能是头结点",
+    d: "三步：前驱绕过 p、后继绕过 p、释放 p。比插入少两句，却更容易漏掉一条链。" },
+
+  { id: "20", cat: "del", col: 3, row: 1, l1: "参数与空表校验", l2: "p 为空，或整表只剩头结点",
+    d: "p == NULL 说明定位失败；p->next == p && p->prior == p 说明这条环上只有头结点自己，没有数据结点可删。" },
+
+  { id: "21", cat: "del", col: 3, row: 2, l1: "p->prior->next = p->next", l2: "前驱绕过 p 指向后继",
+    d: "正向链已经跳过 p，但反向链还指着 p。此时 p 仍然“半挂着”，绝对不能释放。",
+    tip: "这句跑完就 free，正向能走通，反向会访问已释放的内存。" },
+
+  { id: "22", cat: "del", col: 3, row: 3, l1: "p->next->prior = p->prior", l2: "后继绕过 p 指向前驱",
+    d: "两条链都改完，p 才真正脱钩。漏掉这一句，反向遍历会读到已释放的内存，表现为随机崩溃或脏数据。" },
+
+  { id: "23", cat: "del", col: 3, row: 4, l1: "free(p)", l2: "两条链都改完才能释放",
+    d: "释放后 p 就是悬空指针，必须停止使用，通常紧跟一句 p = NULL。",
+    tip: "顺序不能反：先 free 再改指针，等于在已释放的内存上读写（use-after-free）。" },
+
+  { id: "30", cat: "del", col: 3, row: 5, l1: "p = NULL", l2: "避免悬空指针被误用",
+    d: "free 只归还内存，不去改指针变量本身的值。不置空的话，p 仍然“指”着那块已经不属于你的内存，后面任何 p->data 都是未定义行为。",
+    tip: "悬空指针（dangling pointer）和内存泄漏是同一枚硬币的两面：一个忘了释放，一个释放了还在用。" },
+
+  { id: "31", cat: "del", col: 3, row: 6, l1: "验收：正反各走一圈", l2: "两条链都能回到 L",
+    d: "从 L 出发沿 next 走，能依次经过所有数据结点并回到 L；再从 L 出发沿 prior 走，同样能走回来。两次经过的结点集合必须一致 —— 这就是“双向”两个字的最低验收标准。" },
+
+  /* ---------- 底部易错带 ---------- */
+  { id: "24", cat: "warn", strip: 0, l1: "④ 必须早于 ⑤", l2: "颠倒得到 s->prior = s",
+    d: "p->next->prior = s 依赖 p->next 还是原来的后继。一旦 p->next 先被改成 s，这句就变成 s 自指，新结点再也回不到前驱。",
+    tip: "口诀：读 p->next 的句子，全部排在改 p->next 之前。" },
+  { id: "25", cat: "warn", strip: 1, l1: "只改一条链", l2: "反向遍历读到已释放内存",
+    d: "删除时只改 prior->next、不改 next->prior，正向遍历看起来完全正常，反向一跑就崩 —— 这类 bug 极难复现。" },
+  { id: "26", cat: "warn", strip: 2, l1: "free 之前先摘链", l2: "顺序反了就是 use-after-free",
+    d: "先 free 再改指针，改的是已经归还给堆管理器的内存，属于未定义行为。" },
+  { id: "27", cat: "warn", strip: 3, l1: "边界：空表 / 头结点", l2: "头结点不能当数据结点删",
+    d: "删除前必须排除：p 为 NULL、整表只有头结点、p 本身就是头结点。三种情况都应返回 ERROR。" },
+  { id: "28", cat: "warn", strip: 4, l1: "指针丢失", l2: "改 p->next 前没保存原后继",
+    d: "原后继的唯一入口在 p->next 里。没先读出来就覆盖，链表断成两截，后半截还内存泄漏。" },
+  { id: "29", cat: "warn", strip: 5, l1: "malloc 未判空", l2: "申请失败后直接解引用 s",
+    d: "malloc 可能返回 NULL。插入函数在申请后必须判空，否则一次内存紧张就变成段错误。" }
+];
+
+const LINKS = [
+  /* 结构层 */
+  { s: "0", t: "1", k: "struct" },
+  { s: "0", t: "2", k: "bracket" },
+  { s: "0", t: "3", k: "bracket" },
+  { s: "0", t: "4", k: "bracket" },
+  /* 定位层 */
+  { s: "6", t: "7", k: "helper" },
+  { s: "7", t: "8", k: "bracketR" },
+  { s: "7", t: "9", k: "bracketR" },
+  { s: "7", t: "10", k: "bracketR" },
+  /* 插入流 */
+  { s: "7", t: "11", k: "insert" },
+  { s: "11", t: "12", k: "insert" },
+  { s: "12", t: "13", k: "insert" },
+  { s: "13", t: "14", k: "insert" },
+  { s: "14", t: "15", k: "insert" },
+  { s: "15", t: "16", k: "insert" },
+  { s: "16", t: "17", k: "insert" },
+  { s: "17", t: "18", k: "insert" },
+  /* 删除流 */
+  { s: "7", t: "19", k: "del" },
+  { s: "19", t: "20", k: "del" },
+  { s: "20", t: "21", k: "del" },
+  { s: "21", t: "22", k: "del" },
+  { s: "22", t: "23", k: "del" },
+  { s: "23", t: "30", k: "del" },
+  { s: "30", t: "31", k: "del" },
+  /* 操作 -> 结构（点选才高亮） */
+  { s: "14", t: "2", k: "cross" },
+  { s: "15", t: "4", k: "cross" },
+  { s: "16", t: "3", k: "cross" },
+  { s: "17", t: "3", k: "cross" },
+  { s: "18", t: "4", k: "cross" },
+  { s: "21", t: "4", k: "cross" },
+  { s: "22", t: "3", k: "cross" },
+  /* 易错 -> 对应语句 */
+  { s: "24", t: "17", k: "warn" },
+  { s: "24", t: "18", k: "warn" },
+  { s: "25", t: "22", k: "warn" },
+  { s: "26", t: "23", k: "warn" },
+  { s: "27", t: "20", k: "warn" },
+  { s: "28", t: "15", k: "warn" },
+  { s: "29", t: "13", k: "warn" }
+];
+
+const byId = {};
+NODES.forEach(n => { byId[n.id] = n; });
+
+/* =========================================================
+   2. 图谱布局与绘制
+   ========================================================= */
+const COLX = [40, 360, 680, 1000];
+const NW = 260, NH = 52;
+const ROWY = r => 108 + r * 72;
+const STRIP_Y = 718, STRIP_W = 190, STRIP_H = 64;
+const CW = 1300, CH = 830;
+
+function pos(n) {
+  if (n.strip != null) return { x: 50 + n.strip * 202, y: STRIP_Y, w: STRIP_W, h: STRIP_H };
+  return { x: COLX[n.col], y: ROWY(n.row), w: NW, h: NH };
+}
+NODES.forEach(n => { n.p = pos(n); });
+
+const MKCOLOR = { "#f87171": "r", "#2dd4bf": "t", "#60a5fa": "b", "#fbbf24": "a", "#c084fc": "v", "#7c8ba1": "g" };
+const CATCOLOR = { struct: "#f87171", helper: "#2dd4bf", insert: "#60a5fa", del: "#fbbf24", warn: "#c084fc", bracket: "#f87171", bracketR: "#2dd4bf", cross: "#7c8ba1" };
+
+function markers(p) {
+  return "<defs>" + Object.keys(MKCOLOR).map(c =>
+    '<marker id="' + p + "-" + MKCOLOR[c] + '" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">' +
+    '<path d="M0,0 L10,5 L0,10 Z" fill="' + c + '"/></marker>'
+  ).join("") + "</defs>";
+}
+
+const mapSvg = $("#map");
+
+function buildMap() {
+  const out = [markers("m")];
+
+  /* 列标题 */
+  COLS.forEach((c, i) => {
+    out.push('<text x="' + COLX[i] + '" y="56" font-size="14.5" font-weight="700" fill="' + c.color + '">' + esc(c.title) + "</text>");
+    out.push('<text x="' + COLX[i] + '" y="78" font-size="11.5" fill="#6f849c">' + esc(c.sub) + "</text>");
+    out.push('<line x1="' + COLX[i] + '" y1="88" x2="' + (COLX[i] + NW) + '" y2="88" stroke="' + c.color + '" stroke-opacity=".28" stroke-width="2"/>');
+  });
+
+  /* 底部易错带 */
+  out.push('<rect x="30" y="686" width="1240" height="124" rx="16" fill="rgba(192,132,252,.045)" stroke="rgba(192,132,252,.22)"/>');
+  out.push('<text x="52" y="710" font-size="12.5" font-weight="700" fill="#c084fc">边界与易错 · 这些地方最容易写出 bug（点击可跳到对应语句）</text>');
+
+  /* 连线 */
+  LINKS.forEach(l => out.push(linkMarkup(l)));
+
+  /* 节点 */
+  NODES.forEach(n => out.push(nodeMarkup(n)));
+
+  mapSvg.innerHTML = out.join("");
+  mapSvg.setAttribute("viewBox", "0 0 " + CW + " " + CH);
+  VB.x = 0; VB.y = 0; VB.w = CW; VB.h = CH;
+  applyVB();
+}
+
+function linkMarkup(l) {
+  const A = byId[l.s].p, B = byId[l.t].p;
+  let d, color = CATCOLOR[l.k] || "#7c8ba1";
+
+  if (A.strip != null || B.strip != null) {
+    const a = A.strip != null ? { x: A.x + A.w / 2, y: A.y + 6 } : { x: A.x + A.w / 2, y: A.y + A.h };
+    const b = B.strip != null ? { x: B.x + B.w / 2, y: B.y + 6 } : { x: B.x + B.w / 2, y: B.y + B.h };
+    const dy = b.y - a.y;
+    d = "M" + a.x + "," + a.y + " C" + a.x + "," + (a.y + dy * 0.45) + " " + b.x + "," + (b.y - dy * 0.45) + " " + b.x + "," + b.y;
+  } else if (l.k === "bracket") {
+    const lane = 20, y0 = A.y + A.h / 2, y1 = B.y + B.h / 2;
+    d = "M" + A.x + "," + y0 + " L" + lane + "," + y0 + " L" + lane + "," + y1 + " L" + B.x + "," + y1;
+  } else if (l.k === "bracketR") {
+    const lane = A.x + A.w + 16, y0 = A.y + A.h / 2 + 10, y1 = B.y + B.h / 2, x1 = B.x + B.w;
+    d = "M" + (A.x + A.w) + "," + y0 + " L" + lane + "," + y0 + " L" + lane + "," + y1 + " L" + x1 + "," + y1;
+  } else {
+    let a, b;
+    if (A.x === B.x) {
+      a = { x: A.x + A.w / 2, y: A.y + A.h };
+      b = { x: B.x + B.w / 2, y: B.y };
+      d = "M" + a.x + "," + a.y + " L" + b.x + "," + b.y;
+    } else if (B.x > A.x) {
+      a = { x: A.x + A.w, y: A.y + A.h / 2 };
+      b = { x: B.x, y: B.y + B.h / 2 };
+    } else {
+      a = { x: A.x, y: A.y + A.h / 2 };
+      b = { x: B.x + B.w, y: B.y + B.h / 2 };
+    }
+    if (!d) {
+      const mx = (a.x + b.x) / 2;
+      d = "M" + a.x + "," + a.y + " C" + mx + "," + a.y + " " + mx + "," + b.y + " " + b.x + "," + b.y;
+    }
+  }
+
+  return '<path class="link ' + l.k + '" data-s="' + l.s + '" data-t="' + l.t + '" d="' + d +
+    '" stroke="' + color + '" marker-end="url(#m-' + (MKCOLOR[color] || "g") + ')"/>';
+}
+
+function nodeMarkup(n) {
+  const p = n.p, c = CAT[n.cat].color;
+  const strip = n.strip != null;
+  const cy = p.h / 2;
+  return '<g class="node" data-id="' + n.id + '" transform="translate(' + p.x + "," + p.y + ')">' +
+    '<rect class="box" width="' + p.w + '" height="' + p.h + '" rx="10" fill="#0b1a2b" stroke="' + c + '" stroke-opacity=".45"/>' +
+    '<circle cx="16" cy="' + cy + '" r="3.4" fill="' + c + '"/>' +
+    '<text x="30" y="' + (cy - (strip ? 7 : 7)) + '" font-size="12.5" font-weight="600" fill="#e6eef8">' + esc(n.l1) + "</text>" +
+    '<text x="30" y="' + (cy + 10) + '" font-size="11" fill="#7f94ad">' + esc(n.l2) + "</text>" +
+    "</g>";
+}
+
+/* ---------- 缩放 / 平移 ---------- */
+const VB = { x: 0, y: 0, w: CW, h: CH };
+function applyVB() { mapSvg.setAttribute("viewBox", VB.x + " " + VB.y + " " + VB.w + " " + VB.h); }
+
+mapSvg.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = mapSvg.getBoundingClientRect();
+  const mx = VB.x + (e.clientX - r.left) / r.width * VB.w;
+  const my = VB.y + (e.clientY - r.top) / r.height * VB.h;
+  const k = e.deltaY > 0 ? 1.1 : 1 / 1.1;
+  const nw = clamp(VB.w * k, CW * 0.25, CW * 1.3);
+  const nh = nw * (CH / CW);
+  VB.x = mx - (mx - VB.x) * (nw / VB.w);
+  VB.y = my - (my - VB.y) * (nh / VB.h);
+  VB.w = nw; VB.h = nh;
+  applyVB();
+}, { passive: false });
+
+let drag = null;
+mapSvg.addEventListener("pointerdown", e => {
+  if (e.target.closest("g.node")) return;
+  drag = { x: e.clientX, y: e.clientY, vx: VB.x, vy: VB.y, moved: false };
+  mapSvg.setPointerCapture(e.pointerId);
+});
+mapSvg.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const r = mapSvg.getBoundingClientRect();
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  VB.x = drag.vx - dx * VB.w / r.width;
+  VB.y = drag.vy - dy * VB.h / r.height;
+  applyVB();
+});
+mapSvg.addEventListener("pointerup", e => {
+  if (drag && !drag.moved) clearFocus();
+  drag = null;
+});
+
+$$(".zoomctl button").forEach(b => b.addEventListener("click", () => {
+  const z = b.dataset.z;
+  if (z === "fit") { VB.x = 0; VB.y = 0; VB.w = CW; VB.h = CH; applyVB(); return; }
+  const k = z === "in" ? 1 / 1.2 : 1.2;
+  const nw = clamp(VB.w * k, CW * 0.25, CW * 1.3), nh = nw * (CH / CW);
+  const cx = VB.x + VB.w / 2, cy = VB.y + VB.h / 2;
+  VB.x = cx - nw / 2; VB.y = cy - nh / 2; VB.w = nw; VB.h = nh;
+  applyVB();
+}));
+
+/* ---------- 点选高亮 ---------- */
+let focusId = null;
+
+mapSvg.addEventListener("click", e => {
+  const g = e.target.closest("g.node");
+  if (!g) return;
+  const id = g.dataset.id;
+  if (focusId === id) { clearFocus(); return; }
+  focusNode(id);
+});
+
+function focusNode(id) {
+  focusId = id;
+  const rel = new Set([id]);
+  LINKS.forEach(l => {
+    if (l.s === id) rel.add(l.t);
+    if (l.t === id) rel.add(l.s);
+  });
+  /* 再补一跳：被关联到的节点，其直接邻居也淡淡出现 */
+  mapSvg.classList.add("focusing");
+  $$("g.node", mapSvg).forEach(g => g.classList.toggle("on", rel.has(g.dataset.id)));
+  $$("path.link", mapSvg).forEach(p => {
+    p.classList.toggle("on", p.dataset.s === id || p.dataset.t === id);
+  });
+  renderNodePanel(id);
+}
+
+function clearFocus() {
+  focusId = null;
+  mapSvg.classList.remove("focusing");
+  $$("g.node", mapSvg).forEach(g => g.classList.remove("on"));
+  $$("path.link", mapSvg).forEach(p => p.classList.remove("on"));
+  renderMapDefault();
+}
+
+/* =========================================================
+   3. 右侧面板
+   ========================================================= */
+const panel = $("#panel");
+
+function renderMapDefault() {
+  panel.innerHTML =
+    '<div class="p-cat" style="--c:#60a5fa">使用说明</div>' +
+    "<h2>按“四层”读这张图</h2>" +
+    '<p class="p-desc">' +
+    '<b style="color:#f87171">红色 · 结构层</b>：头结点是哨兵，结点三个字段 data / prior / next，尾接回头、头接回尾，所以没有 NULL 结尾。<br><br>' +
+    '<b style="color:#2dd4bf">青色 · 定位层</b>：插入和删除的入参都是结点指针 p，所以“先定位”是两者共同的前置动作，也是参数校验存在的原因。<br><br>' +
+    '<b style="color:#60a5fa">蓝色 · 插入</b>：五条赋值语句，实质只是改写 4 个指针。难点是顺序 —— 读 <i>p-&gt;next</i> 的句子必须排在改 <i>p-&gt;next</i> 之前。<br><br>' +
+    '<b style="color:#fbbf24">橙色 · 删除</b>：三步，两条链都要绕过 p，才能 free。<br><br>' +
+    '<b style="color:#c084fc">紫色 · 易错带</b>：六个高频坑，挂在底部，点一下会跳到它对应的那句代码。' +
+    "</p>" +
+    '<div class="p-ok">两条贯穿全图的判定：① 任何一条指针语句，问自己“它依赖哪个字段的旧值”；② 任何一次释放，问自己“两条链是不是都摘干净了”。</div>' +
+    "<h3>操作建议</h3>" +
+    '<p class="p-desc" style="color:#8fa3bb;font-size:12px">点击任意节点 → 高亮它的一跳邻居并显示讲解；滚轮缩放，空白处按住拖拽平移；点右下角第三个按钮把整张图收回窗口。</p>';
+}
+
+function renderNodePanel(id) {
+  const n = byId[id], c = CAT[n.cat].color;
+  const seen = new Set(), rels = [];
+  LINKS.forEach(l => {
+    let other = null;
+    if (l.s === id) other = l.t;
+    else if (l.t === id) other = l.s;
+    if (other && !seen.has(other)) { seen.add(other); rels.push(other); }
+  });
+
+  let html = '<div class="p-cat" style="--c:' + c + '">' + CAT[n.cat].name + "</div>" +
+    "<h2>" + esc(n.l1) + "</h2>" +
+    '<p class="p-desc">' + esc(n.d) + "</p>";
+
+  if (n.code) html += '<div class="snippet">' + esc(n.code) + "</div>";
+  if (n.tip) html += '<div class="p-tip"><b>易错</b>' + esc(n.tip) + "</div>";
+
+  if (rels.length) {
+    html += "<h3>关联节点</h3><div class='chips'>" +
+      rels.map(r => '<button class="chip" data-id="' + r + '">' + esc(byId[r].l1) + "</button>").join("") +
+      "</div>";
+  }
+  panel.innerHTML = html;
+}
+
+panel.addEventListener("click", e => {
+  const b = e.target.closest(".chip");
+  if (!b) return;
+  const id = b.dataset.id;
+  focusNode(id);
+  const p = byId[id].p;
+  VB.w = CW * 0.62; VB.h = CH * 0.62;
+  VB.x = clamp(p.x + p.w / 2 - VB.w / 2, -60, CW - VB.w + 60);
+  VB.y = clamp(p.y + p.h / 2 - VB.h / 2, -60, CH - VB.h + 60);
+  applyVB();
+});
+
+/* =========================================================
+   4. 链表演示引擎
+   ========================================================= */
+const DV = {
+  W: 112, H: 60, TOP: 120, NY: 138, PY: 162,
+  X: { L: 40, A: 190, B: 340, s: 490, C: 640 },
+  CW: 800, CH: 300
+};
+
+const DCOL = { g: "#64748b", b: "#60a5fa", r: "#f87171", t: "#2dd4bf" };
+
+function dMarkers(p) {
+  return "<defs>" + Object.keys(DCOL).map(k =>
+    '<marker id="' + p + "-" + k + '" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">' +
+    '<path d="M0,0 L10,5 L0,10 Z" fill="' + DCOL[k] + '"/></marker>'
+  ).join("") + "</defs>";
+}
+
+/* -------- 插入的 8 步状态 -------- */
+const INS_STEPS = [
+  { t: "起手：目标位置在 B 之后",
+    d: "p 指向 B，e 是要插入的新元素。此刻 B 的 next 指向 C、C 的 prior 指向 B —— 这两条指针马上就要被改写，所以先看清楚它们现在指向谁。",
+    line: null,
+    st: { showS: false, data: false, sNext: null, sPrior: null, bNext: "C", cPrior: "B", hl: [] } },
+
+  { t: "⓪ 申请结点 s",
+    d: "malloc 一块新结点并判空。此时 s 只是一块游离内存，链表本身没有任何变化 —— 先把资源拿到手，再动老链，是异常安全的写法。",
+    line: 2,
+    st: { showS: true, data: false, sNext: null, sPrior: null, bNext: "C", cPrior: "B", hl: [] } },
+
+  { t: "① s->data = e",
+    d: "填数据。这一句不影响任何链结构，放在最前只是为了好记：s 先成为一个“内容完整”的结点。",
+    line: 4,
+    st: { showS: true, data: true, sNext: null, sPrior: null, bNext: "C", cPrior: "B", hl: [] } },
+
+  { t: "② s->next = p->next",
+    d: "让 s 记住 p 的后继 C。注意此时 p->next 还没被改，读到的是真正的 C。如果这句挪到 ⑤ 之后执行，读到的就是 s 自己，后继链当场断掉。",
+    line: 5,
+    st: { showS: true, data: true, sNext: "C", sPrior: null, bNext: "C", cPrior: "B", hl: ["s.next"] } },
+
+  { t: "③ s->prior = p",
+    d: "让 s 记住前驱 B。到这里新结点 s 的两条线都接好了，它是一个“完整结点”，但还没进链 —— 这是最安全的中间状态。",
+    line: 6,
+    st: { showS: true, data: true, sNext: "C", sPrior: "B", bNext: "C", cPrior: "B", hl: ["s.prior"] } },
+
+  { t: "④ p->next->prior = s",
+    d: "关键一句。此刻 p->next 仍然是 C，所以这句等价于 C->prior = s —— 改的是后继结点的回指。它必须早于 ⑤。",
+    line: 7,
+    st: { showS: true, data: true, sNext: "C", sPrior: "B", bNext: "C", cPrior: "s", hl: ["C.prior"] } },
+
+  { t: "⑤ p->next = s",
+    d: "最后才断开 B 到 C，把 p 的后继改成 s。一旦执行，p->next 就不再是 C，所以任何要读 p->next 原值的语句都必须在这之前。",
+    line: 8,
+    st: { showS: true, data: true, sNext: "C", sPrior: "B", bNext: "s", cPrior: "s", hl: ["B.next"] } },
+
+  { t: "完成：正反两向都通",
+    d: "正向 L → A → B → s → C → L，反向 C → s → B → A → L，两条链都完整。验收方法：从 L 出发沿 next 走一圈、再沿 prior 走一圈，都能回到 L，且经过同样的 5 个结点。",
+    line: null,
+    st: { showS: true, data: true, sNext: "C", sPrior: "B", bNext: "s", cPrior: "s", hl: [] } }
+];
+
+const INS_CODE = [
+  "int InsertAfter(DNode *p, ElemType e) {",
+  "    if (p == NULL) return ERROR;",
+  "    DNode *s = (DNode *)malloc(sizeof(DNode));",
+  "    if (s == NULL) return ERROR;",
+  "    s->data  = e;",
+  "    s->next  = p->next;",
+  "    s->prior = p;",
+  "    p->next->prior = s;",
+  "    p->next = s;",
+  "    return OK;",
+  "}"
+];
+
+/* -------- 删除的 6 步状态 -------- */
+const DEL_STEPS = [
+  { t: "起手：要删的是 p = B",
+    d: "B 现在同时挂在前驱 A 和后继 C 上。删除的本质不是“把 B 抹掉”，而是让 A 和 C 互相认识，然后才能释放 B。",
+    line: null,
+    st: { aNext: "B", cPrior: "B", freed: false, hl: [] } },
+
+  { t: "⓪ 校验：p 非空、表非空",
+    d: "p == NULL 说明定位失败；p->next == p && p->prior == p 说明这条环上只有头结点自己，没有数据结点可删。两种都直接返回 ERROR。",
+    line: 2,
+    st: { aNext: "B", cPrior: "B", freed: false, hl: [] } },
+
+  { t: "① p->prior->next = p->next",
+    d: "让前驱 A 的 next 绕过 p 直接指向后继 C。此时正向链已经跳过 B，但 C 的 prior 还指着 B —— B 仍然“半挂着”，不能释放。",
+    line: 4,
+    st: { aNext: "C", cPrior: "B", freed: false, hl: ["A.next"] } },
+
+  { t: "② p->next->prior = p->prior",
+    d: "让后继 C 的 prior 绕过 p 指回 A。两条链都改完，B 才真正从链表上脱钩，这时释放它不会影响任何人。",
+    line: 5,
+    st: { aNext: "C", cPrior: "A", freed: false, hl: ["C.prior"] } },
+
+  { t: "③ free(p)",
+    d: "释放 B 占用的内存。注意：free 只归还内存，并不改变别人指向它的指针 —— 所以一定要确认没有结点还指着 B，否则就是悬空指针。",
+    line: 6,
+    st: { aNext: "C", cPrior: "A", freed: true, hl: [] } },
+
+  { t: "完成：L ↔ A ↔ C",
+    d: "正向 L → A → C → L，反向 C → A → L，两条链都通。工程上还会补一句 p = NULL，避免后续误用已经释放的指针。",
+    line: null,
+    st: { aNext: "C", cPrior: "A", freed: true, hl: [] } }
+];
+
+const DEL_CODE = [
+  "int DeleteNode(DNode *p) {",
+  "    if (p == NULL) return ERROR;",
+  "    if (p->next == p && p->prior == p)",
+  "        return ERROR;          // 空表，只剩头结点",
+  "    p->prior->next = p->next;",
+  "    p->next->prior = p->prior;",
+  "    free(p);",
+  "    p = NULL;",
+  "    return OK;",
+  "}"
+];
+
+/* -------- 通用绘制 -------- */
+function renderList(svg, cfg) {
+  const D = DV, parts = [dMarkers(svg.id)];
+  const visible = cfg.nodes.filter(n => n.visible !== false).map(n => n.id);
+  const bx = id => ({ x: D.X[id], y: D.TOP, w: D.W, h: D.H });
+
+  /* 环形回绕（固定画两条） */
+  parts.push('<path d="M752,138 C800,138 800,66 700,66 L60,66 C24,66 24,138 40,138" fill="none" stroke="#3b4b61" stroke-width="1.4" stroke-dasharray="6 6" marker-end="url(#' + svg.id + '-g)"/>');
+  parts.push('<path d="M40,162 C24,162 24,246 60,246 L700,246 C780,246 780,162 752,162" fill="none" stroke="#3b4b61" stroke-width="1.4" stroke-dasharray="6 6" marker-end="url(#' + svg.id + '-g)"/>');
+  parts.push('<text x="400" y="52" text-anchor="middle" font-size="11" fill="#4c5f76">尾结点的 next 回到头结点 —— 这就是“循环”</text>');
+  parts.push('<text x="400" y="268" text-anchor="middle" font-size="11" fill="#4c5f76">头结点的 prior 指回尾结点 —— 反向也成环</text>');
+
+  /* 普通边 */
+  cfg.edges.forEach(e => {
+    const A = bx(e.from), B = bx(e.to);
+    const y = e.kind === "next" ? D.NY : D.PY;
+    const ax = e.kind === "next" ? A.x + A.w : A.x;
+    const bxx = e.kind === "next" ? B.x : B.x + B.w;
+    const lo = Math.min(A.x, B.x), hi = Math.max(A.x, B.x);
+    let detour = false;
+    visible.forEach(v => {
+      if (v === e.from || v === e.to) return;
+      const vx = D.X[v];
+      if (vx > lo && vx < hi) detour = true;
+    });
+    let d;
+    if (detour) {
+      const cy = e.kind === "next" ? 84 : 226;
+      d = "M" + ax + "," + y + " Q" + ((ax + bxx) / 2) + "," + cy + " " + bxx + "," + y;
+    } else {
+      d = "M" + ax + "," + y + " L" + bxx + "," + y;
+    }
+    const hot = e.cls === "hot" ? "b" : (e.cls === "wrong" ? "r" : "g");
+    const stroke = DCOL[hot];
+    const width = e.cls ? 2.2 : 1.5;
+    parts.push('<path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="' + width +
+      '" marker-end="url(#' + svg.id + '-' + hot + ')"/>');
+  });
+
+  /* 结点 */
+  cfg.nodes.forEach(n => {
+    if (n.visible === false) return;
+    const x = D.X[n.id], y = D.TOP;
+    let stroke = "#3b4b61", fill = "#0b1a2b", txt = "#e6eef8", dash = "";
+    if (n.kind === "head") { stroke = "#fbbf24"; fill = "#141d27"; }
+    if (n.kind === "new") { stroke = "#60a5fa"; fill = "#0d1d33"; dash = ' stroke-dasharray="6 4"'; }
+    if (n.kind === "freed") { stroke = "#475569"; fill = "#0a1421"; txt = "#5b6b80"; dash = ' stroke-dasharray="6 4"'; }
+    const tag = n.kind === "freed" ? '<text x="' + (x + D.W / 2) + '" y="' + (y + D.H + 15) + '" text-anchor="middle" font-size="10" fill="#f87171">已 free（悬空）</text>'
+      : (n.kind === "new" && n.data ? '<text x="' + (x + D.W / 2) + '" y="' + (y + D.H + 15) + '" text-anchor="middle" font-size="10" fill="#60a5fa">data = e</text>' : "");
+    parts.push("<g>" +
+      '<rect x="' + x + '" y="' + y + '" width="' + D.W + '" height="' + D.H + '" rx="9" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6"' + dash + "/>" +
+      '<text x="' + (x + D.W / 2) + '" y="' + (y + D.H / 2 + (n.kind === "head" ? 2 : 1)) + '" text-anchor="middle" dominant-baseline="central" font-size="21" font-weight="700" fill="' + txt + '">' + esc(n.label) + "</text>" +
+      (n.kind === "head" ? '<text x="' + (x + D.W / 2) + '" y="' + (y + D.H - 9) + '" text-anchor="middle" font-size="8.5" fill="#a9832c">head 哨兵</text>' : "") +
+      tag + "</g>");
+  });
+
+  /* 额外图元（反例自环等） */
+  (cfg.extra || []).forEach(x => parts.push(x));
+
+  /* 浮动标签（如 p 指针） */
+  (cfg.labels || []).forEach(lb => {
+    parts.push('<g><rect x="' + lb.x + '" y="' + lb.y + '" width="' + lb.w + '" height="19" rx="9.5" fill="' + lb.color + '"/>' +
+      '<text x="' + (lb.x + lb.w / 2) + '" y="' + (lb.y + 13.5) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#06101c">' + esc(lb.text) + "</text></g>");
+  });
+
+  svg.innerHTML = parts.join("");
+}
+
+/* -------- 插入：状态 -> 图 -------- */
+function renderIns() {
+  const step = INS_STEPS[insI];
+  const wrong = $("#ins-wrong").checked;
+  let st = Object.assign({}, step.st);
+  let hl = st.hl.slice();
+
+  if (wrong) {
+    st = { showS: true, data: true, sNext: "C", sPrior: "self", bNext: "s", cPrior: "B", hl: [] };
+    hl = [];
+  }
+
+  const nodes = [
+    { id: "L", label: "L", kind: "head" },
+    { id: "A", label: "A" },
+    { id: "B", label: "B" },
+    { id: "s", label: "s", kind: "new", visible: st.showS, data: st.data },
+    { id: "C", label: "C" }
+  ];
+
+  const edges = [];
+  edges.push({ from: "L", to: "A", kind: "next" });
+  edges.push({ from: "A", to: "B", kind: "next" });
+  edges.push({ from: "B", to: st.bNext, kind: "next", key: "B.next" });
+  if (st.showS && st.sNext) edges.push({ from: "s", to: st.sNext, kind: "next", key: "s.next" });
+  edges.push({ from: "A", to: "L", kind: "prior" });
+  edges.push({ from: "B", to: "A", kind: "prior" });
+  if (st.showS && st.sPrior && st.sPrior !== "self") edges.push({ from: "s", to: st.sPrior, kind: "prior", key: "s.prior" });
+  edges.push({ from: "C", to: st.cPrior, kind: "prior", key: "C.prior" });
+
+  edges.forEach(e => { if (hl.indexOf(e.key) >= 0) e.cls = "hot"; });
+  if (wrong) {
+    edges.forEach(e => {
+      if (e.key === "s.prior" || e.key === "C.prior") e.cls = "wrong";
+    });
+  }
+
+  const labels = [{ x: 383, y: 92, w: 26, text: "p", color: "#60a5fa" }];
+
+  /* 反例：s->prior 指向自己 —— 画一个红色自环 */
+  const extra = [];
+  if (wrong) {
+    const cx = DV.X.s + DV.W / 2;
+    extra.push('<path d="M' + (cx - 16) + ",120 C" + (cx - 16) + ",86 " + (cx + 16) + ",86 " + (cx + 16) +
+      ',120" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#svg-ins-r)"/>');
+    extra.push('<text x="' + cx + '" y="' + (DV.TOP + DV.H + 46) + '" text-anchor="middle" font-size="10.5" fill="#f87171">s-&gt;prior 指向自己</text>');
+  }
+
+  renderList($("#svg-ins"), { nodes: nodes, edges: edges, labels: labels, extra: extra });
+
+  $("#ins-pill").textContent = (insI + 1) + " / " + INS_STEPS.length;
+  showStepPanel("ins", step, INS_CODE, wrong);
+}
+
+/* -------- 删除：状态 -> 图 -------- */
+function renderDel() {
+  const step = DEL_STEPS[delI];
+  const wrong = $("#del-wrong").checked;
+  let st = Object.assign({}, step.st);
+
+  if (wrong) st = { aNext: "C", cPrior: "B", freed: true, hl: [] };
+
+  const nodes = [
+    { id: "L", label: "L", kind: "head" },
+    { id: "A", label: "A" },
+    { id: "B", label: "B", kind: st.freed ? "freed" : undefined },
+    { id: "C", label: "C" }
+  ];
+
+  const edges = [];
+  edges.push({ from: "L", to: "A", kind: "next" });
+  edges.push({ from: "A", to: st.aNext, kind: "next", key: "A.next" });
+  if (!st.freed) edges.push({ from: "B", to: "C", kind: "next", key: "B.next" });
+  edges.push({ from: "A", to: "L", kind: "prior" });
+  if (!st.freed) edges.push({ from: "B", to: "A", kind: "prior", key: "B.prior" });
+  edges.push({ from: "C", to: st.cPrior, kind: "prior", key: "C.prior" });
+
+  edges.forEach(e => { if (st.hl.indexOf(e.key) >= 0) e.cls = "hot"; });
+  if (wrong) edges.forEach(e => { if (e.key === "C.prior") e.cls = "wrong"; });
+
+  const labels = [{ x: 383, y: 92, w: 26, text: "p", color: "#fbbf24" }];
+
+  const extra = [];
+  if (wrong) {
+    extra.push('<text x="776" y="232" text-anchor="end" font-size="10.5" fill="#f87171">C-&gt;prior 仍指向已释放的 B —— 反向遍历踩空</text>');
+  }
+  renderList($("#svg-del"), { nodes: nodes, edges: edges, labels: labels, extra: extra });
+
+  $("#del-pill").textContent = (delI + 1) + " / " + DEL_STEPS.length;
+  showStepPanel("del", step, DEL_CODE, wrong);
+}
+
+/* -------- 步骤讲解面板 -------- */
+function codeBlock(lines, hlLine) {
+  return '<div class="code">' + lines.map((l, i) =>
+    '<div class="cl' + (i === hlLine ? " hl" : "") + '"><span class="cn">' + (i + 1) + '</span><span>' + esc(l) + "</span></div>"
+  ).join("") + "</div>";
+}
+
+function showStepPanel(kind, step, code, wrong) {
+  const isIns = kind === "ins";
+  const c = isIns ? "#60a5fa" : "#fbbf24";
+  const idx = isIns ? insI : delI;
+  const total = isIns ? INS_STEPS.length : DEL_STEPS.length;
+
+  let html = '<div class="p-cat" style="--c:' + c + '">' + (isIns ? "插入 InsertAfter" : "删除 DeleteNode") +
+    " · 第 " + (idx + 1) + " / " + total + " 步</div>" +
+    "<h2>" + esc(step.t) + "</h2>" +
+    '<p class="p-desc">' + esc(step.d) + "</p>" +
+    codeBlock(code, wrong ? null : step.line);
+
+  if (wrong) {
+    html += isIns
+      ? '<div class="p-tip"><b>反例</b>若先执行 ⑤ p-&gt;next = s，再执行 ④ p-&gt;next-&gt;prior = s，第二句就变成 s-&gt;prior = s：新结点自指，前驱链断裂，反向遍历永远回不到头结点。</div>'
+      : '<div class="p-tip"><b>反例</b>只改了 A-&gt;next，没改 C-&gt;prior 就 free(p)：正向遍历一切正常，反向从 C 走一步就踩到已释放的内存，典型 use-after-free。</div>';
+  }
+
+  panel.innerHTML = html;
+}
+
+/* -------- 交互绑定 -------- */
+let insI = 0, delI = 0, insTimer = null, delTimer = null;
+
+function setIns(i) {
+  insI = clamp(i, 0, INS_STEPS.length - 1);
+  renderIns();
+}
+function setDel(i) {
+  delI = clamp(i, 0, DEL_STEPS.length - 1);
+  renderDel();
+}
+
+function bindDemo(viewId, kind) {
+  const view = $("#" + viewId);
+  const isIns = kind === "ins";
+
+  $$("[data-act]", view).forEach(btn => btn.addEventListener("click", () => {
+    stopPlay(kind);
+    const act = btn.dataset.act;
+    if (act === "prev") isIns ? setIns(insI - 1) : setDel(delI - 1);
+    if (act === "next") isIns ? setIns(insI + 1) : setDel(delI + 1);
+    if (act === "reset") {
+      const cb = isIns ? $("#ins-wrong") : $("#del-wrong");
+      cb.checked = false;
+      isIns ? setIns(0) : setDel(0);
+    }
+    if (act === "play") startPlay(kind);
+  }));
+
+  const cb = isIns ? $("#ins-wrong") : $("#del-wrong");
+  cb.addEventListener("change", () => {
+    stopPlay(kind);
+    if (cb.checked) { isIns ? setIns(INS_STEPS.length - 1) : setDel(DEL_STEPS.length - 1); }
+    else { isIns ? renderIns() : renderDel(); }
+  });
+}
+
+function startPlay(kind) {
+  stopPlay(kind);
+  const isIns = kind === "ins";
+  const total = isIns ? INS_STEPS.length : DEL_STEPS.length;
+  const cur = isIns ? insI : delI;
+  if (cur >= total - 1) { isIns ? setIns(0) : setDel(0); }
+  const t = setInterval(() => {
+    const i = isIns ? insI : delI;
+    if (i >= total - 1) { stopPlay(kind); return; }
+    isIns ? setIns(i + 1) : setDel(i + 1);
+  }, 1500);
+  if (isIns) insTimer = t; else delTimer = t;
+}
+
+function stopPlay(kind) {
+  if (kind === "ins" && insTimer) { clearInterval(insTimer); insTimer = null; }
+  if (kind === "del" && delTimer) { clearInterval(delTimer); delTimer = null; }
+}
+
+/* =========================================================
+   5. 视图切换与启动
+   ========================================================= */
+function setView(v) {
+  $$(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === v));
+  $$(".view").forEach(s => s.classList.toggle("active", s.id === "v-" + v));
+  if (v === "map") {
+    clearFocus();
+  } else if (v === "ins") {
+    renderIns();
+  } else {
+    renderDel();
+  }
+}
+
+$$(".tabs button").forEach(b => b.addEventListener("click", () => {
+  stopPlay("ins"); stopPlay("del");
+  setView(b.dataset.view);
+}));
+
+document.addEventListener("keydown", e => {
+  const v = $(".tabs button.active").dataset.view;
+  if (v === "map") return;
+  if (e.key === "ArrowRight") { stopPlay(v); v === "ins" ? setIns(insI + 1) : setDel(delI + 1); }
+  if (e.key === "ArrowLeft") { stopPlay(v); v === "ins" ? setIns(insI - 1) : setDel(delI - 1); }
+});
+
+bindDemo("v-ins", "ins");
+bindDemo("v-del", "del");
+buildMap();
+renderIns();
+renderDel();
+renderMapDefault();   // 最后渲染，保证首屏右侧是图谱说明而不是某一步骤
+</script>
+</body>
+</html>

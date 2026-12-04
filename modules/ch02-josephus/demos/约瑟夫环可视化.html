@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+
+<title>
+约瑟夫环循环链表动态可视化演示
+</title>
+
+
+<style>
+
+
+/* ==========================
+   全局样式
+========================== */
+
+
+*{
+
+    box-sizing:border-box;
+
+}
+
+
+
+body{
+
+
+    margin:0;
+
+    padding:20px;
+
+
+    font-family:
+
+    "Microsoft YaHei",
+    Arial;
+
+
+    background:
+
+    linear-gradient(
+    135deg,
+    #e3f2fd,
+    #fce4ec
+    );
+
+
+}
+
+
+
+
+
+.container{
+
+
+    max-width:1200px;
+
+
+    margin:auto;
+
+
+    background:white;
+
+
+    padding:30px;
+
+
+    border-radius:20px;
+
+
+    box-shadow:
+
+    0 10px 30px
+
+    rgba(0,0,0,0.15);
+
+
+
+}
+
+
+
+
+
+h1{
+
+
+    text-align:center;
+
+
+    color:#1565c0;
+
+
+    margin-bottom:30px;
+
+
+
+}
+
+
+
+h2{
+
+
+    color:#333;
+
+
+    border-left:
+
+    5px solid #2196f3;
+
+
+    padding-left:10px;
+
+
+}
+
+
+
+
+
+/* ==========================
+   提示区域
+========================== */
+
+
+.tip{
+
+
+    background:#fff8e1;
+
+
+    padding:15px;
+
+
+    border-radius:10px;
+
+
+    line-height:1.8;
+
+
+    margin-bottom:20px;
+
+
+
+}
+
+
+
+
+
+/* ==========================
+   控制面板
+========================== */
+
+
+.control-panel{
+
+
+    background:#f5f9ff;
+
+
+    padding:20px;
+
+
+    border-radius:15px;
+
+
+    display:flex;
+
+
+    flex-wrap:wrap;
+
+
+    align-items:center;
+
+
+    gap:15px;
+
+
+
+}
+
+
+
+
+label{
+
+
+    font-weight:bold;
+
+
+}
+
+
+
+input,
+select{
+
+
+    padding:8px 12px;
+
+
+    border-radius:8px;
+
+
+    border:
+
+    1px solid #aaa;
+
+
+    font-size:16px;
+
+
+
+}
+
+
+
+
+button{
+
+
+    padding:10px 18px;
+
+
+    border:none;
+
+
+    border-radius:10px;
+
+
+    color:white;
+
+
+    cursor:pointer;
+
+
+    font-size:15px;
+
+
+
+}
+
+
+
+button:hover{
+
+
+    opacity:0.8;
+
+
+}
+
+
+
+
+
+.start{
+
+
+    background:#43a047;
+
+
+}
+
+
+
+.pause{
+
+
+    background:#fb8c00;
+
+
+}
+
+
+
+.reset{
+
+
+    background:#e53935;
+
+
+}
+
+
+
+
+
+
+/* ==========================
+   链表建立区域
+========================== */
+
+
+.build-area{
+
+
+    min-height:150px;
+
+
+    margin-top:20px;
+
+
+    padding:20px;
+
+
+    background:#fafafa;
+
+
+    border-radius:15px;
+
+
+    text-align:center;
+
+
+
+}
+
+
+
+
+
+.link-node{
+
+
+    display:inline-block;
+
+
+    background:#e3f2fd;
+
+
+    border:
+
+    3px solid #2196f3;
+
+
+    padding:15px;
+
+
+    margin:10px;
+
+
+    border-radius:15px;
+
+
+    font-weight:bold;
+
+
+}
+
+
+
+
+
+.arrow{
+
+
+    font-size:30px;
+
+
+}
+
+
+
+
+
+
+/* ==========================
+   圆环区域
+========================== */
+
+
+.circle-area{
+
+
+    width:600px;
+
+
+    height:600px;
+
+
+    margin:30px auto;
+
+
+    position:relative;
+
+
+
+}
+
+
+
+
+
+
+
+/* 人物节点 */
+
+
+.person{
+
+
+    width:65px;
+
+
+    height:65px;
+
+
+    border-radius:50%;
+
+
+    background:#42a5f5;
+
+
+    color:white;
+
+
+    font-weight:bold;
+
+
+    display:flex;
+
+
+    flex-direction:column;
+
+
+    justify-content:center;
+
+
+    align-items:center;
+
+
+    position:absolute;
+
+
+    transition:
+
+    all .8s;
+
+
+    box-shadow:
+
+    0 5px 15px
+
+    rgba(0,0,0,.25);
+
+
+
+}
+
+
+
+.person span{
+
+
+    font-size:12px;
+
+
+}
+
+
+
+
+
+/* 当前报数 */
+
+
+.counting{
+
+
+    background:#ffeb3b;
+
+
+    color:#333;
+
+
+    animation:
+
+    blink .5s infinite alternate;
+
+
+
+}
+
+
+
+@keyframes blink{
+
+
+    from{
+
+
+        transform:scale(1);
+
+
+    }
+
+
+    to{
+
+
+        transform:scale(1.25);
+
+
+    }
+
+
+}
+
+
+
+
+
+
+/* 出局 */
+
+
+.dead{
+
+
+    background:#ef5350;
+
+
+    opacity:0;
+
+
+    transform:scale(0);
+
+
+
+}
+
+
+
+
+
+/* 幸存者 */
+
+
+.winner{
+
+
+    background:#66bb6a;
+
+
+    transform:scale(1.4);
+
+
+
+}
+
+
+
+
+
+
+/* ==========================
+   日志
+========================== */
+
+
+.log-box{
+
+
+    height:220px;
+
+
+    overflow:auto;
+
+
+    background:#212121;
+
+
+    color:#00ff90;
+
+
+    padding:15px;
+
+
+    border-radius:10px;
+
+
+    font-family:
+
+    Consolas,
+    monospace;
+
+
+
+}
+
+
+
+
+
+.log-item{
+
+
+    margin:5px 0;
+
+
+}
+
+
+
+
+
+/* ==========================
+   结果
+========================== */
+
+
+.result{
+
+
+    margin-top:20px;
+
+
+    text-align:center;
+
+
+    font-size:26px;
+
+
+    color:#2e7d32;
+
+
+    font-weight:bold;
+
+
+
+}
+
+
+
+
+
+</style>
+
+
+</head>
+
+
+<body>
+
+
+
+<div class="container">
+
+
+
+<h1>
+
+约瑟夫环循环链表动态可视化演示
+
+</h1>
+
+
+
+<div class="tip">
+
+
+<b>
+实验内容：
+</b>
+
+
+<br>
+
+
+1. 使用头插法 / 尾插法建立循环链表
+
+
+<br>
+
+
+2. 使用循环链表实现约瑟夫环
+
+
+<br>
+
+
+3. 动态展示报数、删除节点和最终结果
+
+
+<br>
+
+
+4. 理解 head、tail、pre 指针作用
+
+
+
+</div>
+
+
+
+
+<!-- 第二部分代码从这里继续 -->
+<!-- 参数控制区域 -->
+
+<h2>
+一、参数设置
+</h2>
+
+
+<div class="control-panel">
+
+
+<label>
+人数 n：
+</label>
+
+
+<input 
+id="peopleNum"
+type="number"
+value="8"
+min="2"
+>
+
+
+
+<label>
+报数 m：
+</label>
+
+
+<input
+id="countNum"
+type="number"
+value="3"
+min="1"
+>
+
+
+
+<label>
+建立方式：
+</label>
+
+
+<select id="insertType">
+
+
+<option value="tail">
+
+尾插法建立循环链表
+
+</option>
+
+
+<option value="head">
+
+头插法建立循环链表
+
+</option>
+
+
+</select>
+
+
+
+
+<button class="start"
+onclick="startGame()">
+
+开始
+
+</button>
+
+
+
+<button class="pause"
+onclick="pauseGame()">
+
+暂停
+
+</button>
+
+
+
+<button class="reset"
+onclick="resetGame()">
+
+重置
+
+</button>
+
+
+
+
+<label>
+
+速度：
+
+</label>
+
+
+<input
+id="speed"
+type="range"
+min="300"
+max="2000"
+value="1000"
+>
+
+
+
+</div>
+
+
+
+
+
+<h2>
+二、循环链表建立过程
+</h2>
+
+
+<div class="build-area"
+id="buildArea">
+
+等待建立...
+
+</div>
+
+
+
+
+
+<h2>
+三、约瑟夫环圆环展示
+</h2>
+
+
+<div class="circle-area"
+id="circleArea">
+
+</div>
+
+
+
+
+
+<h2>
+四、运行日志
+</h2>
+
+
+<div class="log-box"
+id="logBox">
+
+
+</div>
+
+
+
+
+
+<div class="result"
+id="result">
+
+</div>
+
+
+
+
+
+<script>
+
+
+
+// ===================================
+// 循环链表节点定义
+// ===================================
+
+
+class Node{
+
+
+    constructor(id){
+
+
+        this.id=id;
+
+
+        this.next=null;
+
+
+    }
+
+
+}
+
+
+
+
+
+
+
+// ===================================
+// 全局变量
+// ===================================
+
+
+let head=null;
+
+
+let tail=null;
+
+
+let people=[];
+
+
+let n=0;
+
+
+let m=0;
+
+
+let currentIndex=0;
+
+
+let running=false;
+
+
+let timer=null;
+
+
+
+
+
+
+
+// ===================================
+// 创建循环链表
+// ===================================
+
+
+function createCircleList(){
+
+
+
+    n=parseInt(
+    document.getElementById("peopleNum").value
+    );
+
+
+
+    if(isNaN(n)||n<2){
+
+
+        alert("人数必须大于等于2");
+
+
+        return false;
+
+
+    }
+
+
+
+
+    people=[];
+
+
+
+    for(let i=1;i<=n;i++){
+
+
+        people.push(
+            new Node(i)
+        );
+
+
+    }
+
+
+
+
+
+    let type=
+    document.getElementById("insertType").value;
+
+
+
+
+
+    if(type==="head"){
+
+
+        buildHeadInsert();
+
+
+    }
+
+    else{
+
+
+        buildTailInsert();
+
+
+    }
+
+
+
+    return true;
+
+
+}
+
+
+
+
+
+
+
+// ===================================
+// 尾插法建立循环链表
+//
+// tail->next=newNode
+// tail=newNode
+// ===================================
+
+
+function buildTailInsert(){
+
+
+
+    head=null;
+
+
+    tail=null;
+
+
+
+    let html="";
+
+
+
+
+    people.forEach(node=>{
+
+
+
+        if(head==null){
+
+
+            head=node;
+
+
+            tail=node;
+
+
+            node.next=node;
+
+
+        }
+
+
+
+        else{
+
+
+            tail.next=node;
+
+
+            tail=node;
+
+
+            tail.next=head;
+
+
+        }
+
+
+
+
+
+        html+=showList();
+
+
+
+    });
+
+
+
+
+
+    document.getElementById(
+    "buildArea"
+    ).innerHTML=html;
+
+
+
+    addLog(
+    "使用尾插法建立循环链表完成"
+    );
+
+
+
+}
+
+
+
+
+
+
+
+// ===================================
+// 头插法建立循环链表
+//
+// newNode->next=head
+// tail->next=newNode
+// head=newNode
+// ===================================
+
+
+function buildHeadInsert(){
+
+
+
+    head=null;
+
+
+    tail=null;
+
+
+
+
+    let html="";
+
+
+
+
+    people.forEach(node=>{
+
+
+
+        if(head==null){
+
+
+
+            head=node;
+
+
+            tail=node;
+
+
+            node.next=node;
+
+
+        }
+
+
+        else{
+
+
+            node.next=head;
+
+
+            tail.next=node;
+
+
+            head=node;
+
+
+
+        }
+
+
+
+
+        html+=showList();
+
+
+
+    });
+
+
+
+
+
+
+    document.getElementById(
+    "buildArea"
+    ).innerHTML=html;
+
+
+
+
+    addLog(
+    "使用头插法建立循环链表完成"
+    );
+
+
+
+}
+
+
+
+
+
+
+// ===================================
+// 显示当前链表
+// ===================================
+
+
+function showList(){
+
+
+
+    let arr=[];
+
+
+
+    if(head==null)
+
+        return "";
+
+
+
+    let p=head;
+
+
+
+    do{
+
+
+        arr.push(p.id);
+
+
+        p=p.next;
+
+
+
+    }
+
+    while(p!=head);
+
+
+
+
+    return `
+
+    <div class="link-node">
+
+    ${arr.join(" → ")}
+
+    </div>
+
+    <br>
+
+    `;
+
+
+}
+
+
+
+
+
+
+// ===================================
+// 绘制圆环
+// ===================================
+
+
+function drawCircle(){
+
+
+
+    let area=
+    document.getElementById(
+    "circleArea"
+    );
+
+
+
+    area.innerHTML="";
+
+
+
+    let len=people.length;
+
+
+
+    if(len==0)
+
+        return;
+
+
+
+    let radius=220;
+
+
+    let center=300;
+
+
+
+
+    people.forEach((node,index)=>{
+
+
+        let angle=
+        2*Math.PI*index/len
+        -
+        Math.PI/2;
+
+
+
+        let x=
+        center+
+        radius*Math.cos(angle)
+        -
+        32;
+
+
+
+        let y=
+        center+
+        radius*Math.sin(angle)
+        -
+        32;
+
+
+
+        let div=
+        document.createElement("div");
+
+
+
+        div.className="person";
+
+
+        div.id="person-"+node.id;
+
+
+
+        div.style.left=x+"px";
+
+
+        div.style.top=y+"px";
+
+
+
+        div.innerHTML=
+
+        node.id+
+        "<span>参与者</span>";
+
+
+
+        area.appendChild(div);
+
+
+
+    });
+
+
+
+}
+
+
+
+
+
+
+
+// ===================================
+// 日志
+// ===================================
+
+
+function addLog(text){
+
+
+
+    let box=
+    document.getElementById(
+    "logBox"
+    );
+
+
+
+    let div=
+    document.createElement("div");
+
+
+
+    div.className="log-item";
+
+
+    div.innerHTML="▶ "+text;
+
+
+
+    box.appendChild(div);
+
+
+
+    box.scrollTop=
+    box.scrollHeight;
+
+
+}
+
+
+
+
+
+
+
+// ===================================
+// 开始按钮
+// ===================================
+
+
+function startGame(){
+
+
+
+    if(!createCircleList())
+
+        return;
+
+
+
+    m=parseInt(
+    document.getElementById("countNum").value
+    );
+
+
+
+    if(isNaN(m)||m<1){
+
+
+        alert("报数必须大于0");
+
+
+        return;
+
+
+    }
+
+
+
+    drawCircle();
+
+
+
+    running=true;
+
+
+
+    currentIndex=0;
+
+
+
+    document.getElementById(
+    "result"
+    ).innerHTML="";
+
+
+
+    addLog(
+    "开始约瑟夫环游戏"
+    );
+
+
+
+    setTimeout(
+    josephusStep,
+    1000
+    );
+
+
+
+}
+
+
+
+
+
+
+// 第二部分结束
+// 第三部分继续
+// ===================================
+// 约瑟夫环核心动画
+// ===================================
+
+
+
+function josephusStep(){
+
+
+
+    if(!running)
+
+        return;
+
+
+
+    if(people.length===1){
+
+
+        finishGame();
+
+
+        return;
+
+
+    }
+
+
+
+    let count=0;
+
+
+
+    let speed=parseInt(
+
+    document.getElementById("speed").value
+
+    );
+
+
+
+
+
+    let interval=setInterval(()=>{
+
+
+
+        if(!running){
+
+
+            clearInterval(interval);
+
+
+            return;
+
+
+        }
+
+
+
+
+        clearHighlight();
+
+
+
+
+        let node=
+
+        people[currentIndex];
+
+
+
+
+
+        let dom=
+
+        document.getElementById(
+
+        "person-"+node.id
+
+        );
+
+
+
+
+
+        if(dom){
+
+
+            dom.classList.add(
+
+            "counting"
+
+            );
+
+
+        }
+
+
+
+
+        count++;
+
+
+
+
+        addLog(
+
+        "当前报数："
+
+        +node.id
+
+        +"号，第"
+
+        +count
+
+        +"次"
+
+        );
+
+
+
+
+
+        if(count===m){
+
+
+
+            clearInterval(interval);
+
+
+
+
+            setTimeout(()=>{
+
+
+                eliminate(node);
+
+
+            },speed);
+
+
+
+        }
+
+
+        else{
+
+
+            currentIndex++;
+
+
+
+            if(currentIndex>=people.length)
+
+
+                currentIndex=0;
+
+
+
+        }
+
+
+
+
+    },speed);
+
+
+
+}
+
+
+
+
+
+
+
+// ===================================
+// 删除节点
+// 模拟链表删除
+//
+// pre->next=q->next
+// ===================================
+
+
+function eliminate(node){
+
+
+
+    let dom=
+
+    document.getElementById(
+
+    "person-"+node.id
+
+    );
+
+
+
+    if(dom){
+
+
+        dom.classList.remove(
+
+        "counting"
+
+        );
+
+
+        dom.classList.add(
+
+        "dead"
+
+        );
+
+
+    }
+
+
+
+
+
+    addLog(
+
+    "❌ "
+
+    +node.id
+
+    +"号出局"
+
+    );
+
+
+
+
+
+    setTimeout(()=>{
+
+
+
+
+
+        let index=
+
+        people.indexOf(node);
+
+
+
+
+        // 模拟pre指针思想：
+
+        /*
+        
+        删除链表节点时：
+
+        pre->next=q->next
+
+
+        这里数组删除：
+
+        相当于跳过当前节点
+
+
+        */
+
+
+
+        people.splice(
+
+        index,
+
+        1
+
+        );
+
+
+
+
+
+        if(index>=people.length){
+
+
+            currentIndex=0;
+
+
+        }
+
+        else{
+
+
+            currentIndex=index;
+
+
+        }
+
+
+
+
+
+        drawCircle();
+
+
+
+
+
+        if(people.length>1){
+
+
+
+            setTimeout(
+
+            josephusStep,
+
+            500
+
+            );
+
+
+        }
+
+        else{
+
+
+
+            finishGame();
+
+
+
+        }
+
+
+
+
+    },800);
+
+
+
+}
+
+
+
+
+
+
+
+
+
+// ===================================
+// 清除高亮
+// ===================================
+
+
+function clearHighlight(){
+
+
+
+    let list=
+
+    document.querySelectorAll(
+
+    ".person"
+
+    );
+
+
+
+    list.forEach(item=>{
+
+
+        item.classList.remove(
+
+        "counting"
+
+        );
+
+
+    });
+
+
+
+}
+
+
+
+
+
+
+
+
+// ===================================
+// 游戏结束
+// ===================================
+
+
+function finishGame(){
+
+
+
+    running=false;
+
+
+
+    let winner=
+
+    people[0];
+
+
+
+
+
+    let dom=
+
+    document.getElementById(
+
+    "person-"+winner.id
+
+    );
+
+
+
+
+
+    if(dom){
+
+
+        dom.classList.add(
+
+        "winner"
+
+        );
+
+
+    }
+
+
+
+
+
+    document.getElementById(
+
+    "result"
+
+    ).innerHTML=
+
+
+
+    "🎉 最终幸存者："
+
+    +winner.id
+
+    +"号";
+
+
+
+
+
+    addLog(
+
+    "游戏结束，"
+
+    +winner.id
+
+    +"号幸存"
+
+    );
+
+
+
+}
+
+
+
+
+
+
+
+// ===================================
+// 暂停按钮
+// ===================================
+
+
+function pauseGame(){
+
+
+
+    running=!running;
+
+
+
+    if(running){
+
+
+        addLog(
+
+        "继续游戏"
+
+        );
+
+
+        josephusStep();
+
+
+
+    }
+
+    else{
+
+
+        addLog(
+
+        "游戏暂停"
+
+        );
+
+
+    }
+
+
+
+}
+
+
+
+
+
+
+
+// ===================================
+// 重置按钮
+// ===================================
+
+
+function resetGame(){
+
+
+
+    running=false;
+
+
+
+    people=[];
+
+
+    head=null;
+
+
+    tail=null;
+
+
+
+    currentIndex=0;
+
+
+
+    document.getElementById(
+
+    "buildArea"
+
+    ).innerHTML=
+
+    "等待建立...";
+
+
+
+
+    document.getElementById(
+
+    "circleArea"
+
+    ).innerHTML="";
+
+
+
+
+
+    document.getElementById(
+
+    "logBox"
+
+    ).innerHTML="";
+
+
+
+
+
+    document.getElementById(
+
+    "result"
+
+    ).innerHTML="";
+
+
+
+
+
+    addLog(
+
+    "系统已经重置"
+
+    );
+
+
+
+}
+
+
+
+
+
+</script>
+
+
+
+</body>
+
+
+</html>

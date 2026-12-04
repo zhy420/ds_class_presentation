@@ -1,0 +1,11 @@
+{
+  "slug": "ch02-merge-seqlist",
+  "demos": [
+    "打断点运行过程.html",
+    "断点知识图谱.html"
+  ],
+  "pptx": "打断点原理.pptx",
+  "codes": [
+    "归并顺序打断点.cpp"
+  ]
+}
