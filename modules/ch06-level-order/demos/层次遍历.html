@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>二叉树层次遍历可视化</title>
+<style>
+:root {
+    --bg: #f4f7fb;
+    --panel: #fff;
+    --border: #d9e1ec;
+    --text: #172033;
+    --muted: #68758a;
+    --blue: #2563eb;
+    --blue-light: #dbeafe;
+    --green: #16a34a;
+    --green-light: #dcfce7;
+    --orange: #ea580c;
+    --orange-light: #ffedd5;
+    --line: #9aabc1;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+}
+
+.app {
+    width: min(1600px, 96vw);
+    margin: 24px auto;
+}
+
+h1 {
+    margin: 0;
+    font-size: 26px;
+}
+
+.subtitle {
+    margin: 8px 0 18px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(360px, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.panel {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    box-shadow: 0 8px 24px rgba(31, 41, 55, 0.08);
+}
+
+.visual-panel,
+.code-panel {
+    padding: 22px;
+}
+
+.panel-title,
+.queue-title,
+.code-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.panel-title {
+    margin-bottom: 20px;
+}
+
+h2 {
+    margin: 0;
+    font-size: 19px;
+}
+
+.status {
+    max-width: 65%;
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: var(--blue-light);
+    color: #1e40af;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.tree-heading-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 22px 0 12px;
+}
+
+.tree-heading-row .section-title {
+    margin: 0;
+    font-size: 16px;
+}
+
+.tree-heading-row .legend {
+    margin: 0;
+    font-size: 14px;
+}
+
+.section-title {
+    margin: 22px 0 12px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.tree-stage {
+    position: relative;
+    height: 560px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background:
+        linear-gradient(#eef3f9 1px, transparent 1px),
+        linear-gradient(90deg, #eef3f9 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+.tree-edges {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.tree-edge {
+    stroke: var(--line);
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition:
+        stroke 0.25s ease,
+        stroke-width 0.25s ease,
+        stroke-dasharray 0.25s ease;
+}
+
+.tree-edge.active {
+    stroke: var(--orange);
+    stroke-width: 6;
+    stroke-dasharray: 10 8;
+    animation: edgeFlow 0.7s linear infinite;
+}
+
+@keyframes edgeFlow {
+    to {
+        stroke-dashoffset: -18;
+    }
+}
+
+.tree-node {
+    position: absolute;
+    left: calc(var(--x) - 31px);
+    top: var(--y);
+    z-index: 2;
+    display: flex;
+    width: 62px;
+    height: 62px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid #64748b;
+    border-radius: 50%;
+    background: #fff;
+    transition:
+        background 0.25s,
+        border-color 0.25s,
+        box-shadow 0.25s;
+}
+
+.node-number {
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.node-data {
+    margin-top: 3px;
+    color: #64748b;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.node-label {
+    position: absolute;
+    top: 66px;
+    color: #94a3b8;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.tree-node.enqueued {
+    border-color: var(--blue);
+    background: var(--blue-light);
+}
+
+.tree-node.visited {
+    border-color: var(--green);
+    background: var(--green-light);
+}
+
+.tree-node.current {
+    border-color: var(--orange);
+    box-shadow: 0 0 0 7px var(--orange-light);
+}
+
+.queue-title {
+    margin: 22px 0 12px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.queue-state {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.queue-area {
+    overflow-x: auto;
+    padding: 18px 12px 25px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fbfdff;
+}
+
+.queue-indexes,
+.queue-slots {
+    display: grid;
+    grid-template-columns: repeat(20, minmax(48px, 1fr));
+    gap: 7px;
+    min-width: 1180px;
+}
+
+.queue-indexes {
+    margin-bottom: 9px;
+}
+
+.queue-index {
+    color: #64748b;
+    text-align: center;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+}
+
+.queue-slot {
+    position: relative;
+    display: grid;
+    height: 70px;
+    place-items: center;
+    border: 2px dashed #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.queue-slot.front {
+    border-color: var(--orange);
+    background: var(--orange-light);
+}
+
+.queue-slot.rear {
+    border-color: var(--blue);
+    background: var(--blue-light);
+}
+
+.queue-slot.front::after {
+    position: absolute;
+    bottom: -21px;
+    color: var(--orange);
+    content: "front";
+    font-size: 11px;
+}
+
+.queue-slot.rear::after {
+    position: absolute;
+    bottom: -21px;
+    color: var(--blue);
+    content: "rear";
+    font-size: 11px;
+}
+
+.queue-card {
+    display: flex;
+    width: 46px;
+    height: 48px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid var(--blue);
+    border-radius: 6px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    box-shadow: 0 5px 12px rgba(37, 99, 235, 0.15);
+    animation: cardAppear 0.2s ease-out;
+}
+
+.card-number {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.card-data {
+    margin-top: 3px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1;
+}
+
+@keyframes cardAppear {
+    from {
+        opacity: 0;
+        transform: scale(0.72);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.moving-card {
+    position: fixed;
+    z-index: 1000;
+    margin: 0;
+    pointer-events: none;
+    transition:
+        left 0.52s cubic-bezier(0.22, 0.8, 0.25, 1),
+        top 0.52s cubic-bezier(0.22, 0.8, 0.25, 1);
+}
+
+.current-area {
+    display: flex;
+    min-height: 100px;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fffaf5;
+}
+
+.current-card {
+    display: flex;
+    width: 60px;
+    height: 60px;
+    flex: 0 0 60px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid var(--orange);
+    border-radius: 8px;
+    background: var(--orange-light);
+    color: var(--orange);
+}
+
+.current-number {
+    font-size: 23px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.current-data {
+    margin-top: 4px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+}
+
+.current-summary {
+    flex: 1;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.summary-row {
+    margin: 2px 0;
+}
+
+.summary-row strong,
+.next-step strong {
+    color: var(--text);
+}
+
+.next-step {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid #f1d8c4;
+    color: #9a3412;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+button {
+    min-height: 38px;
+    padding: 0 15px;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+}
+
+button:hover:not(:disabled) {
+    background: #dbeafe;
+}
+
+button.primary {
+    border-color: var(--blue);
+    background: var(--blue);
+    color: #fff;
+}
+
+button.primary:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+button.warn {
+    border-color: #fed7aa;
+    background: var(--orange-light);
+    color: #c2410c;
+}
+
+button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.legend-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+}
+
+.dot-blue {
+    background: var(--blue);
+}
+
+.dot-orange {
+    background: var(--orange);
+}
+
+.dot-green {
+    background: var(--green);
+}
+
+.edge-legend {
+    width: 24px;
+    height: 4px;
+    border-radius: 3px;
+    background: repeating-linear-gradient(
+        90deg,
+        var(--orange) 0 9px,
+        transparent 9px 15px
+    );
+}
+
+.result {
+    margin-top: 14px;
+    padding: 12px;
+    border: 1px solid #bbf7d0;
+    border-radius: 6px;
+    background: #f0fdf4;
+    color: #166534;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.code-title {
+    margin-bottom: 12px;
+}
+
+.step-count {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.code-box {
+    overflow-x: auto;
+    padding: 12px 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #111827;
+}
+
+.code-line {
+    display: grid;
+    min-height: 29px;
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: start;
+    padding: 4px 10px 4px 0;
+    color: #d1d5db;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.code-line-number {
+    padding-right: 8px;
+    color: #64748b;
+    text-align: right;
+    user-select: none;
+}
+
+.code-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.code-line.active {
+    background: #1e3a5f;
+    color: #fff;
+    box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+.code-line.active .code-line-number {
+    color: #93c5fd;
+}
+
+.explanation {
+    margin-top: 14px;
+    padding: 12px;
+    border-left: 4px solid var(--blue);
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+@media (max-width: 1100px) {
+    .layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 650px) {
+    .app {
+        width: 94vw;
+        margin: 14px auto;
+    }
+
+    .visual-panel,
+    .code-panel {
+        padding: 14px;
+    }
+
+    .tree-stage {
+        min-width: 700px;
+    }
+
+    .visual-panel {
+        overflow-x: auto;
+    }
+
+    .status {
+        max-width: 100%;
+    }
+}
+</style>
+</head>
+
+<body>
+<main class="app">
+    <h1>二叉树层次遍历：队列进出过程</h1>
+
+    </p>
+
+    <section class="layout">
+        <section class="panel visual-panel">
+            <div class="panel-title">
+                <h2>可视化演示区</h2>
+                <div class="status" id="status">准备开始</div>
+            </div>
+
+            <div class="tree-heading-row">
+                <div class="section-title">二叉树结点</div>
+
+                <div class="legend">
+                    <div class="legend-item">
+                        <span class="legend-dot dot-blue"></span>
+                        已经入队
+                    </div>
+
+                    <div class="legend-item">
+                        <span class="legend-dot dot-orange"></span>
+                        当前访问
+                    </div>
+
+                    <div class="legend-item">
+                        <span class="legend-dot dot-green"></span>
+                        已访问完成
+                    </div>
+
+                    <div class="legend-item">
+                        <span class="edge-legend"></span>
+                        本步检查的孩子分支
+                    </div>
+                </div>
+            </div>
+
+            <div class="tree-stage" id="treeStage">
+                <svg class="tree-edges" id="treeEdges" aria-hidden="true"></svg>
+
+                <div class="tree-node" data-node="1" style="--x:50%; --y:20px">
+                    <span class="node-number">1</span>
+                    <span class="node-data">data: -</span>
+                    <span class="node-label">根结点</span>
+                </div>
+
+                <div class="tree-node" data-node="2" style="--x:27%; --y:130px">
+                    <span class="node-number">2</span>
+                    <span class="node-data">data: +</span>
+                </div>
+
+                <div class="tree-node" data-node="3" style="--x:73%; --y:130px">
+                    <span class="node-number">3</span>
+                    <span class="node-data">data: /</span>
+                </div>
+
+                <div class="tree-node" data-node="4" style="--x:12%; --y:240px">
+                    <span class="node-number">4</span>
+                    <span class="node-data">data: a</span>
+                </div>
+
+                <div class="tree-node" data-node="5" style="--x:39%; --y:240px">
+                    <span class="node-number">5</span>
+                    <span class="node-data">data: *</span>
+                </div>
+
+                <div class="tree-node" data-node="6" style="--x:63%; --y:240px">
+                    <span class="node-number">6</span>
+                    <span class="node-data">data: e</span>
+                </div>
+
+                <div class="tree-node" data-node="7" style="--x:88%; --y:240px">
+                    <span class="node-number">7</span>
+                    <span class="node-data">data: f</span>
+                </div>
+
+                <div class="tree-node" data-node="8" style="--x:31%; --y:350px">
+                    <span class="node-number">8</span>
+                    <span class="node-data">data: b</span>
+                </div>
+
+                <div class="tree-node" data-node="9" style="--x:47%; --y:350px">
+                    <span class="node-number">9</span>
+                    <span class="node-data">data: -</span>
+                </div>
+
+                <div class="tree-node" data-node="10" style="--x:41%; --y:460px">
+                    <span class="node-number">10</span>
+                    <span class="node-data">data: c</span>
+                </div>
+
+                <div class="tree-node" data-node="11" style="--x:53%; --y:460px">
+                    <span class="node-number">11</span>
+                    <span class="node-data">data: d</span>
+                </div>
+            </div>
+
+            <div class="queue-title">
+                <span>队列（数组下标）</span>
+                <span class="queue-state" id="queueState">
+                    front = 0，rear = 0
+                </span>
+            </div>
+
+            <div class="queue-area">
+                <div class="queue-indexes" id="queueIndexes"></div>
+                <div class="queue-slots" id="queueSlots"></div>
+            </div>
+
+            <div class="section-title">当前访问结点</div>
+
+            <div class="current-area">
+                <div class="current-card" id="currentCard">
+                    <span class="current-number" id="currentNumber">-</span>
+                    <span class="current-data" id="currentData">data</span>
+                </div>
+
+                <div class="current-summary" id="currentSummary">
+                    点击“下一步”开始。<br>
+
+                    <div class="next-step">
+                        <strong>
+                            下一步：出队并输出结点 1（-），再检查它的左右孩子。
+                        </strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="primary" id="nextBtn">下一步</button>
+                <button id="autoBtn">自动播放</button>
+                <button class="warn" id="resetBtn">重置</button>
+            </div>
+
+            <div class="result" id="result">
+                层次遍历结果：暂未开始
+            </div>
+        </section>
+
+        <aside class="panel code-panel">
+            <div class="code-title">
+                <h2>C 代码执行位置</h2>
+                <span class="step-count" id="stepCount">0 / 11</span>
+            </div>
+
+            <div class="code-box" id="codeBox"></div>
+
+            <div class="explanation" id="explanation">
+                根结点已经入队。点击“下一步”，一次处理一个结点及其孩子。
+            </div>
+        </aside>
+    </section>
+</main>
+
+<script>
+"use strict";
+
+const QUEUE_SIZE = 20;
+
+const nodeData = {
+    1: "-",
+    2: "+",
+    3: "/",
+    4: "a",
+    5: "*",
+    6: "e",
+    7: "f",
+    8: "b",
+    9: "-",
+    10: "c",
+    11: "d"
+};
+
+const children = {
+    1: { left: 2, right: 3 },
+    2: { left: 4, right: 5 },
+    3: { left: 6, right: 7 },
+    4: { left: null, right: null },
+    5: { left: 8, right: 9 },
+    6: { left: null, right: null },
+    7: { left: null, right: null },
+    8: { left: null, right: null },
+    9: { left: 10, right: 11 },
+    10: { left: null, right: null },
+    11: { left: null, right: null }
+};
+
+const treeEdges = [
+    [1, 2],
+    [1, 3],
+    [2, 4],
+    [2, 5],
+    [3, 6],
+    [3, 7],
+    [5, 8],
+    [5, 9],
+    [9, 10],
+    [9, 11]
+];
+
+const codeLines = [
+    "void levelOrder(BiTNode* root)",
+    "{",
+    "    Queue q;",
+    "    BiTNode* p;",
+    "    if (root == NULL)",
+    "        return;",
+    "    initQueue(&q);",
+    "    enqueue(&q, root);",
+    "    while (!isEmpty(&q))",
+    "    {",
+    "        p = dequeue(&q);",
+    "        printf(\"%c \", p->data);",
+    "        if (p->left != NULL)",
+    "            enqueue(&q, p->left);",
+    "        if (p->right != NULL)",
+    "            enqueue(&q, p->right);",
+    "    }",
+    "    printf(\"\\n\");",
+    "}"
+];
+
+let queue = [];
+let front = 0;
+let rear = 0;
+let visited = [];
+let current = null;
+let processedCount = 0;
+let activeEdges = new Set();
+let busy = false;
+let autoPlaying = false;
+let finished = false;
+let autoTimer = null;
+
+const statusEl = document.getElementById("status");
+const queueStateEl = document.getElementById("queueState");
+const currentNumberEl = document.getElementById("currentNumber");
+const currentDataEl = document.getElementById("currentData");
+const currentCardEl = document.getElementById("currentCard");
+const currentSummaryEl = document.getElementById("currentSummary");
+const explanationEl = document.getElementById("explanation");
+const resultEl = document.getElementById("result");
+const stepCountEl = document.getElementById("stepCount");
+
+const treeStageEl = document.getElementById("treeStage");
+const treeEdgesEl = document.getElementById("treeEdges");
+const queueIndexesEl = document.getElementById("queueIndexes");
+const queueSlotsEl = document.getElementById("queueSlots");
+const codeBoxEl = document.getElementById("codeBox");
+
+const nextBtn = document.getElementById("nextBtn");
+const autoBtn = document.getElementById("autoBtn");
+const resetBtn = document.getElementById("resetBtn");
+
+function buildCode() {
+    codeBoxEl.replaceChildren();
+
+    codeLines.forEach((text, index) => {
+        const line = document.createElement("div");
+        line.className = "code-line";
+        line.dataset.line = String(index + 1);
+
+        const number = document.createElement("span");
+        number.className = "code-line-number";
+        number.textContent = String(index + 1);
+
+        const content = document.createElement("span");
+        content.className = "code-content";
+        content.textContent = text;
+
+        line.append(number, content);
+        codeBoxEl.appendChild(line);
+    });
+}
+
+function buildQueueSlots() {
+    queueIndexesEl.replaceChildren();
+    queueSlotsEl.replaceChildren();
+
+    for (let i = 0; i < QUEUE_SIZE; i += 1) {
+        const index = document.createElement("div");
+        index.className = "queue-index";
+        index.textContent = String(i);
+        queueIndexesEl.appendChild(index);
+
+        const slot = document.createElement("div");
+        slot.className = "queue-slot";
+        slot.dataset.index = String(i);
+        queueSlotsEl.appendChild(slot);
+    }
+}
+
+function getNodeElement(value) {
+    return document.querySelector(`[data-node="${value}"]`);
+}
+
+function getSlot(index) {
+    return document.querySelector(`[data-index="${index}"]`);
+}
+
+function drawTreeEdges() {
+    const stageRect = treeStageEl.getBoundingClientRect();
+
+    if (!stageRect.width || !stageRect.height) {
+        return;
+    }
+
+    treeEdgesEl.setAttribute(
+        "viewBox",
+        `0 0 ${stageRect.width} ${stageRect.height}`
+    );
+
+    treeEdgesEl.replaceChildren();
+
+    for (const [parentId, childId] of treeEdges) {
+        const parent = getNodeElement(parentId);
+        const child = getNodeElement(childId);
+
+        if (!parent || !child) {
+            continue;
+        }
+
+        const parentRect = parent.getBoundingClientRect();
+        const childRect = child.getBoundingClientRect();
+
+        const parentX =
+            parentRect.left - stageRect.left + parentRect.width / 2;
+        const parentY =
+            parentRect.top - stageRect.top + parentRect.height / 2;
+        const childX =
+            childRect.left - stageRect.left + childRect.width / 2;
+        const childY =
+            childRect.top - stageRect.top + childRect.height / 2;
+
+        const dx = childX - parentX;
+        const dy = childY - parentY;
+        const distance = Math.hypot(dx, dy) || 1;
+        const nodeRadius = 32;
+
+        const line = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "line"
+        );
+
+        line.setAttribute(
+            "x1",
+            String(parentX + (dx / distance) * nodeRadius)
+        );
+
+        line.setAttribute(
+            "y1",
+            String(parentY + (dy / distance) * nodeRadius)
+        );
+
+        line.setAttribute(
+            "x2",
+            String(childX - (dx / distance) * nodeRadius)
+        );
+
+        line.setAttribute(
+            "y2",
+            String(childY - (dy / distance) * nodeRadius)
+        );
+
+        const edgeKey = `${parentId}-${childId}`;
+        line.classList.add("tree-edge");
+
+        if (activeEdges.has(edgeKey)) {
+            line.classList.add("active");
+        }
+
+        treeEdgesEl.appendChild(line);
+    }
+}
+
+function highlightCode(lineNumbers) {
+    const selectedLines = new Set(lineNumbers);
+
+    document.querySelectorAll(".code-line").forEach((line) => {
+        line.classList.toggle(
+            "active",
+            selectedLines.has(Number(line.dataset.line))
+        );
+    });
+}
+
+function makeCard(value, extraClass = "") {
+    const card = document.createElement("div");
+    card.className = `queue-card ${extraClass}`.trim();
+
+    const number = document.createElement("span");
+    number.className = "card-number";
+    number.textContent = String(value);
+
+    const data = document.createElement("span");
+    data.className = "card-data";
+    data.textContent = nodeData[value];
+
+    card.append(number, data);
+    return card;
+}
+
+function enqueue(value) {
+    const insertedIndex = rear;
+    queue.push(value);
+    rear = (rear + 1) % QUEUE_SIZE;
+    return insertedIndex;
+}
+
+function renderQueue() {
+    document.querySelectorAll(".queue-slot").forEach((slot) => {
+        slot.replaceChildren();
+        slot.classList.remove("front", "rear");
+    });
+
+    queue.forEach((value, offset) => {
+        const index = (front + offset) % QUEUE_SIZE;
+        const slot = getSlot(index);
+
+        if (slot) {
+            slot.appendChild(makeCard(value));
+        }
+    });
+
+    if (queue.length > 0) {
+        getSlot(front)?.classList.add("front");
+        getSlot(rear)?.classList.add("rear");
+    }
+
+    queueStateEl.textContent = `front = ${front}，rear = ${rear}`;
+}
+
+function renderTree() {
+    document.querySelectorAll(".tree-node").forEach((node) => {
+        const value = Number(node.dataset.node);
+
+        node.classList.remove("enqueued", "visited", "current");
+
+        if (queue.includes(value)) {
+            node.classList.add("enqueued");
+        }
+
+        if (visited.includes(value)) {
+            node.classList.add("visited");
+        }
+
+        if (current === value) {
+            node.classList.add("current");
+        }
+    });
+}
+
+function renderResult() {
+    if (visited.length === 0) {
+        resultEl.textContent = "层次遍历结果：暂未开始";
+        return;
+    }
+
+    const dataOutput = visited
+        .map((value) => nodeData[value])
+        .join(" ");
+
+    resultEl.innerHTML =
+        `层次遍历输出（data）：<strong>${dataOutput}</strong>` +
+        `<br>结点访问次序：${visited.join(" → ")}`;
+}
+
+function childDescription(childId, side) {
+    if (childId === null) {
+        return `${side}孩子：无，不入队`;
+    }
+
+    return `${side}孩子：结点 ${childId}（${nodeData[childId]}），已入队`;
+}
+
+function updateCurrentSummary(value, left, right) {
+    let nextText;
+
+    if (queue.length > 0) {
+        const nextValue = queue[0];
+
+        nextText =
+            `下一步：从队头取出结点 ${nextValue}（${nodeData[nextValue]}），` +
+            "并检查它的左右孩子。";
+    } else {
+        nextText =
+            "下一步：队列为空，while 条件为假，层次遍历结束。";
+    }
+
+    currentSummaryEl.innerHTML = `
+        <div class="summary-row">
+            <strong>本步输出：</strong>
+            结点 ${value}（data: ${nodeData[value]}）
+        </div>
+        <div class="summary-row">${childDescription(left, "左")}</div>
+        <div class="summary-row">${childDescription(right, "右")}</div>
+        <div class="next-step"><strong>${nextText}</strong></div>
+    `;
+}
+
+function animateTransfer(startRect, target, value) {
+    if (!startRect || !target) {
+        return Promise.resolve();
+    }
+
+    const targetRect = target.getBoundingClientRect();
+    const oldVisibility = target.style.visibility;
+
+    target.style.visibility = "hidden";
+
+    const moving = makeCard(value, "moving-card");
+    document.body.appendChild(moving);
+
+    const width = 46;
+    const height = 48;
+
+    moving.style.left =
+        `${startRect.left + (startRect.width - width) / 2}px`;
+
+    moving.style.top =
+        `${startRect.top + (startRect.height - height) / 2}px`;
+
+    moving.getBoundingClientRect();
+
+    requestAnimationFrame(() => {
+        moving.style.left =
+            `${targetRect.left + (targetRect.width - width) / 2}px`;
+
+        moving.style.top =
+            `${targetRect.top + (targetRect.height - height) / 2}px`;
+    });
+
+    return new Promise((resolve) => {
+        window.setTimeout(() => {
+            moving.remove();
+            target.style.visibility = oldVisibility;
+            resolve();
+        }, 540);
+    });
+}
+
+async function processNextNode() {
+    if (busy || finished) {
+        return false;
+    }
+
+    busy = true;
+    nextBtn.disabled = true;
+    resetBtn.disabled = true;
+
+    if (queue.length === 0) {
+        finishDemo();
+        busy = false;
+        resetBtn.disabled = false;
+        return false;
+    }
+
+    const sourceCard = getSlot(front)?.querySelector(".queue-card");
+    const dequeueStartRect = sourceCard
+        ? sourceCard.getBoundingClientRect()
+        : null;
+
+    current = queue.shift();
+    front = (front + 1) % QUEUE_SIZE;
+
+    const value = current;
+    const left = children[value].left;
+    const right = children[value].right;
+
+    if (!visited.includes(value)) {
+        visited.push(value);
+    }
+
+    currentNumberEl.textContent = String(value);
+    currentDataEl.textContent = nodeData[value];
+
+    const childTransfers = [];
+
+    if (left !== null) {
+        const slotIndex = enqueue(left);
+
+        childTransfers.push({
+            value: left,
+            slotIndex,
+            source: getNodeElement(left)
+        });
+    }
+
+    if (right !== null) {
+        const slotIndex = enqueue(right);
+
+        childTransfers.push({
+            value: right,
+            slotIndex,
+            source: getNodeElement(right)
+        });
+    }
+
+    activeEdges = new Set();
+
+    if (left !== null) {
+        activeEdges.add(`${value}-${left}`);
+    }
+
+    if (right !== null) {
+        activeEdges.add(`${value}-${right}`);
+    }
+
+    const codeToHighlight = [9, 11, 12, 13, 15, 17];
+
+    if (left !== null) {
+        codeToHighlight.push(14);
+    }
+
+    if (right !== null) {
+        codeToHighlight.push(16);
+    }
+
+    highlightCode(codeToHighlight);
+    renderQueue();
+    renderTree();
+    renderResult();
+    drawTreeEdges();
+    updateCurrentSummary(value, left, right);
+
+    statusEl.textContent =
+        `本步处理结点 ${value}（${nodeData[value]}）：` +
+        "输出当前结点，并检查左右孩子。";
+
+    explanationEl.textContent =
+        `本次完整处理结点 ${value}：先出队并输出，` +
+        "再按先左后右的顺序将存在的孩子加入队列。" +
+        "当前结点到孩子的连线显示为橙色虚线。";
+
+    await animateTransfer(dequeueStartRect, currentCardEl, value);
+
+    for (const transfer of childTransfers) {
+        const target =
+            getSlot(transfer.slotIndex)?.querySelector(".queue-card");
+
+        const sourceRect = transfer.source
+            ? transfer.source.getBoundingClientRect()
+            : null;
+
+        await animateTransfer(sourceRect, target, transfer.value);
+    }
+
+    processedCount += 1;
+    stepCountEl.textContent = `${processedCount} / 11`;
+
+    busy = false;
+    resetBtn.disabled = false;
+    nextBtn.disabled = false;
+
+    if (autoPlaying) {
+        autoTimer = window.setTimeout(autoLoop, 350);
+    }
+
+    return true;
+}
+
+function finishDemo() {
+    finished = true;
+    autoPlaying = false;
+
+    if (autoTimer !== null) {
+        window.clearTimeout(autoTimer);
+        autoTimer = null;
+    }
+
+    autoBtn.textContent = "自动播放";
+    nextBtn.disabled = true;
+    nextBtn.textContent = "演示完成";
+
+    activeEdges = new Set();
+    drawTreeEdges();
+
+    highlightCode([9, 17, 18, 19]);
+
+    statusEl.textContent = "演示完成";
+
+    currentSummaryEl.innerHTML = `
+        <div class="summary-row">
+            <strong>遍历完成：</strong>
+            队列已空，所有结点均已访问。
+        </div>
+        <div class="next-step">
+            <strong>下一步：无，层次遍历函数执行结束。</strong>
+        </div>
+    `;
+
+    explanationEl.textContent =
+        "while 条件检查结果为假，循环结束；随后输出换行并结束函数。";
+
+    renderResult();
+}
+
+function autoLoop() {
+    if (!autoPlaying || busy || finished) {
+        return;
+    }
+
+    if (queue.length === 0) {
+        finishDemo();
+        return;
+    }
+
+    processNextNode();
+}
+
+function startAuto() {
+    if (autoPlaying || finished) {
+        return;
+    }
+
+    autoPlaying = true;
+    autoBtn.textContent = "暂停播放";
+    autoLoop();
+}
+
+function stopAuto() {
+    autoPlaying = false;
+
+    if (autoTimer !== null) {
+        window.clearTimeout(autoTimer);
+        autoTimer = null;
+    }
+
+    autoBtn.textContent = "自动播放";
+}
+
+function resetDemo() {
+    stopAuto();
+
+    queue = [];
+    front = 0;
+    rear = 0;
+    visited = [];
+    current = null;
+    processedCount = 0;
+    activeEdges = new Set();
+    busy = false;
+    finished = false;
+
+    nextBtn.disabled = false;
+    nextBtn.textContent = "下一步";
+
+    currentNumberEl.textContent = "-";
+    currentDataEl.textContent = "data";
+
+    enqueue(1);
+
+    statusEl.textContent = "准备开始：根结点 1 已入队";
+
+    currentSummaryEl.innerHTML = `
+        点击“下一步”开始。<br>
+        <div class="next-step">
+            <strong>
+                下一步：出队并输出结点 1（-），再检查它的左右孩子。
+            </strong>
+        </div>
+    `;
+
+    explanationEl.textContent =
+        "队列已初始化，根结点 1 在队头。" +
+        "点击“下一步”即可处理根结点及其孩子。";
+
+    stepCountEl.textContent = "0 / 11";
+
+    highlightCode([7, 8]);
+    renderQueue();
+    renderTree();
+    renderResult();
+    drawTreeEdges();
+}
+
+nextBtn.addEventListener("click", processNextNode);
+
+autoBtn.addEventListener("click", () => {
+    if (autoPlaying) {
+        stopAuto();
+    } else {
+        startAuto();
+    }
+});
+
+resetBtn.addEventListener("click", resetDemo);
+
+buildCode();
+buildQueueSlots();
+resetDemo();
+
+window.addEventListener("resize", drawTreeEdges);
+
+if ("ResizeObserver" in window) {
+    const resizeObserver = new ResizeObserver(drawTreeEdges);
+    resizeObserver.observe(treeStageEl);
+}
+</script>
+</body>
+</html>
